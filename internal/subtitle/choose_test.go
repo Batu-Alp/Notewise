@@ -55,6 +55,8 @@ func TestChoose(t *testing.T) {
 		{"unknown language, several human tracks", "", tracks("de", "en"), nil, Choice{}, false},
 		{"unknown language, original marker decides", "", tracks("de", "en"), tracks("en-orig"), Choice{Key: "en"}, true},
 		{"unknown language, Turkish marker", "", nil, tracks("tr-orig", "tr"), Choice{}, false},
+		{"unknown language, dubbed video", "", nil, tracks("en-orig", "tr-orig"), Choice{}, false},
+		{"dubbed Turkish video", "tr", nil, tracks("en-orig", "tr-orig"), Choice{}, false},
 		{"unknown language, unmarked auto only", "", nil, tracks("en"), Choice{}, false},
 	}
 	for _, tt := range tests {

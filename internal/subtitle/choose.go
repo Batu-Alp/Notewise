@@ -2,7 +2,6 @@
 package subtitle
 
 import (
-	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -61,17 +60,22 @@ func Choose(m *youtube.Metadata) (Choice, bool) {
 }
 
 // videoLanguage returns the spoken language, or "" when it is unknown. YouTube
-// marks the caption track of the spoken language as original.
+// marks the caption track of the spoken language as original. A dubbed video has
+// one such track per audio language, which leaves the language unknown.
 func videoLanguage(m *youtube.Metadata) string {
 	if m.Language != "" {
 		return m.Language
 	}
-	for _, key := range slices.Sorted(maps.Keys(m.AutomaticCaptions)) {
+	found := ""
+	for key := range m.AutomaticCaptions {
 		if language, ok := strings.CutSuffix(key, originalSuffix); ok {
-			return language
+			if found != "" {
+				return ""
+			}
+			found = language
 		}
 	}
-	return ""
+	return found
 }
 
 // usableKeys returns the sorted languages that have an untranslated track in
