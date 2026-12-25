@@ -3,5 +3,12 @@
   "yt_dlp": {
     "path": "yt-dlp",
     "js_runtime": "node"
+  },
+  "whisper": {
+    "python": "python",
+    "model": "medium",
+    "device": "cuda",
+    "compute_type": "int8",
+    "cache_dir": ""
   }
 }
