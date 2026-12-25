@@ -9,10 +9,13 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/config"
 	"github.com/Batu-Alp/Notewise/internal/pipeline"
+	"github.com/Batu-Alp/Notewise/internal/transcript"
+	"github.com/Batu-Alp/Notewise/internal/whisper"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
 )
 
@@ -85,7 +88,19 @@ func run(ctx context.Context, opts options) error {
 	length := time.Duration(meta.Duration * float64(time.Second)).Round(time.Second)
 	fmt.Printf("%s (%s, %s)\n", meta.Title, meta.Channel, length)
 
-	p := &pipeline.Pipeline{YouTube: yt, Log: logProgress}
+	p := &pipeline.Pipeline{
+		Downloader: yt,
+		Transcriber: &whisper.Runner{
+			Python:      cfg.Whisper.Python,
+			Model:       cfg.Whisper.Model,
+			Device:      cfg.Whisper.Device,
+			ComputeType: cfg.Whisper.ComputeType,
+			CacheDir:    cfg.Whisper.CacheDir,
+		},
+		Transcripts: transcript.Store{Dir: filepath.Join(cfg.DataDir, "transcripts")},
+		TempDir:     filepath.Join(cfg.DataDir, "tmp"),
+		Log:         logProgress,
+	}
 	tr, err := p.Transcript(ctx, meta)
 	if err != nil {
 		return err

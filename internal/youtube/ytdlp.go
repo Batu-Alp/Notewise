@@ -139,3 +139,13 @@ func singleFile(dir, pattern string) (string, error) {
 	}
 	return files[0], nil
 }
+
+// DownloadAudio saves the audio track into dir and returns its path.
+func (c *Client) DownloadAudio(ctx context.Context, id, dir string) (string, error) {
+	_, err := c.run(ctx, id, "--format", "bestaudio/best",
+		"--paths", dir, "--output", "audio.%(ext)s")
+	if err != nil {
+		return "", fmt.Errorf("download audio: %w", err)
+	}
+	return singleFile(dir, "audio.*")
+}
