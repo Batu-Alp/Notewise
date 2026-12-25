@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -109,4 +111,31 @@ func errorLines(stderr string) string {
 		}
 	}
 	return strings.Join(lines, "; ")
+}
+
+// DownloadSubtitle saves one subtitle track into dir and returns its path.
+func (c *Client) DownloadSubtitle(ctx context.Context, id, language string, auto bool, format, dir string) (string, error) {
+	kind := "--write-subs"
+	if auto {
+		kind = "--write-auto-subs"
+	}
+	_, err := c.run(ctx, id, "--skip-download", kind,
+		"--sub-langs", regexp.QuoteMeta(language), "--sub-format", format,
+		"--paths", dir, "--output", "subtitle.%(ext)s")
+	if err != nil {
+		return "", fmt.Errorf("download subtitles: %w", err)
+	}
+	return singleFile(dir, "subtitle.*")
+}
+
+// singleFile returns the only file in dir that matches pattern.
+func singleFile(dir, pattern string) (string, error) {
+	files, err := filepath.Glob(filepath.Join(dir, pattern))
+	if err != nil {
+		return "", err
+	}
+	if len(files) != 1 {
+		return "", fmt.Errorf("yt-dlp produced %d files, expected 1", len(files))
+	}
+	return files[0], nil
 }
