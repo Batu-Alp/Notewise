@@ -37,3 +37,10 @@ func TestLoadRejectsUnknownField(t *testing.T) {
 		t.Error("expected an error for a misspelled field")
 	}
 }
+
+func TestExampleMatchesDefaults(t *testing.T) {
+	cfg, err := Load("../../config.example.json")
+	if err != nil || cfg != Default() {
+		t.Errorf("config.example.json differs from the defaults: %+v, %v", cfg, err)
+	}
+}
