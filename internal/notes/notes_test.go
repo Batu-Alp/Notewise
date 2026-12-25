@@ -81,13 +81,16 @@ func TestPromptForEveryDetailAndLanguage(t *testing.T) {
 }
 
 func TestLinkTimes(t *testing.T) {
-	blocks := transcript.Blocks(text.Segments, blockSeconds)
+	withChapter := *video
+	withChapter.Chapters = []youtube.Chapter{{Start: 0}, {Start: 186}}
+	known := knownTimes(&withChapter, text)
 	const link = "[1:05](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=65s)"
 	tests := []struct {
 		name, in, want string
 		removed        int
 	}{
 		{"known time", "a [1:05] b", "a " + link + " b", 0},
+		{"chapter between blocks", "## [3:06] Topic", "## [3:06](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=186s) Topic", 0},
 		{"leading zero", "[01:05]", link, 0},
 		{"minutes above an hour", "[60:05]", "[1:00:05](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=3605s)", 0},
 		{"link written by the model", "[1:05](https://evil.example)", link, 0},
@@ -99,7 +102,7 @@ func TestLinkTimes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, removed := linkTimes(tt.in, video.ID, blocks)
+			got, removed := linkTimes(tt.in, video.ID, known)
 			if got != tt.want || removed != tt.removed {
 				t.Errorf("got %q (%d removed), want %q (%d removed)", got, removed, tt.want, tt.removed)
 			}

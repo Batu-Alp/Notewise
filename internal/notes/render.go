@@ -25,7 +25,7 @@ func render(m *youtube.Metadata, t *transcript.Transcript, language, text string
 	if !sectionPattern.MatchString(text) {
 		return "", 0, errors.New("the model did not return timestamped sections")
 	}
-	body, removed := linkTimes(text, m.ID, transcript.Blocks(t.Segments, blockSeconds))
+	body, removed := linkTimes(text, m.ID, knownTimes(m, t))
 
 	l := labelsFor(language)
 	var b strings.Builder
@@ -49,13 +49,22 @@ func unwrap(text string) string {
 	return text
 }
 
-// linkTimes replaces every [time] with a link into the video. Times that are
-// not the start of a transcript block were made up and are removed.
-func linkTimes(text, videoID string, blocks []transcript.Segment) (string, int) {
-	starts := make(map[int]bool, len(blocks))
-	for _, b := range blocks {
-		starts[int(b.Start)] = true
+// knownTimes returns the times, in seconds, that the model sees in the prompt:
+// the starts of transcript blocks and of the uploader's chapters.
+func knownTimes(m *youtube.Metadata, t *transcript.Transcript) map[int]bool {
+	known := map[int]bool{}
+	for _, b := range transcript.Blocks(t.Segments, blockSeconds) {
+		known[int(b.Start)] = true
 	}
+	for _, c := range m.Chapters {
+		known[int(c.Start)] = true
+	}
+	return known
+}
+
+// linkTimes replaces every [time] with a link into the video. Times that are
+// not known were made up and are removed.
+func linkTimes(text, videoID string, known map[int]bool) (string, int) {
 	removed := 0
 	lines := strings.Split(text, "\n")
 	inCode := false
@@ -74,7 +83,7 @@ func linkTimes(text, videoID string, blocks []transcript.Segment) (string, int) 
 			}
 			clock := timePattern.FindStringSubmatch(match)[1]
 			seconds := parseClock(clock)
-			if !starts[seconds] {
+			if !known[seconds] {
 				removed++
 				return ""
 			}

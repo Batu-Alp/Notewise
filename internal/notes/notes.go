@@ -39,7 +39,7 @@ type Generator interface {
 }
 
 // maxTokens leaves room for thinking on top of the longest notes.
-const maxTokens = 32_000
+const maxTokens = 64_000
 
 // Write creates the notes. The entry describes the model call and is filled in
 // even when the answer cannot be used.
