@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/config"
+	"github.com/Batu-Alp/Notewise/internal/pipeline"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
 )
 
@@ -83,5 +84,16 @@ func run(ctx context.Context, opts options) error {
 	}
 	length := time.Duration(meta.Duration * float64(time.Second)).Round(time.Second)
 	fmt.Printf("%s (%s, %s)\n", meta.Title, meta.Channel, length)
+
+	p := &pipeline.Pipeline{YouTube: yt, Log: logProgress}
+	tr, err := p.Transcript(ctx, meta)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Transcript: %d segments from %s (%s)\n", len(tr.Segments), tr.Source, tr.Language)
 	return nil
+}
+
+func logProgress(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, format+"\n", args...)
 }
