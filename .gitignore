@@ -1,0 +1,39 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+config.json
+
+# Transcripts, notes, usage log, temporary audio
+/data/
+
+# Database
+*.db
+*.db-*
+*.sqlite*
+
+# Media
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.avi
+*.mp3
+*.m4a
+*.opus
+*.ogg
+*.wav
+*.flac
+
+# Build output
+/bin/
+*.exe
+*.test
+*.out
+
+# Python
+__pycache__/
+*.pyc
+
+# Local Claude Code settings
+.claude/settings.local.json
