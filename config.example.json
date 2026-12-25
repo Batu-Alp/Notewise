@@ -1,5 +1,19 @@
 {
   "data_dir": "data",
+  "notes": {
+    "language": "tr",
+    "detail": "normal"
+  },
+  "llm": {
+    "provider": "claude",
+    "model": "claude-haiku-5-5",
+    "effort": "medium",
+    "monthly_limit_usd": 5,
+    "ollama": {
+      "url": "http://127.0.0.1:11434",
+      "context_tokens": 32768
+    }
+  },
   "yt_dlp": {
     "path": "yt-dlp",
     "js_runtime": "node"

@@ -13,8 +13,31 @@ import (
 // Config holds the settings a user can change in config.json.
 type Config struct {
 	DataDir string  `json:"data_dir"`
+	Notes   Notes   `json:"notes"`
+	LLM     LLM     `json:"llm"`
 	YtDlp   YtDlp   `json:"yt_dlp"`
 	Whisper Whisper `json:"whisper"`
+}
+
+// Notes holds the defaults for the command-line options.
+type Notes struct {
+	Language string `json:"language"`
+	Detail   string `json:"detail"`
+}
+
+// LLM selects the model that writes the notes.
+type LLM struct {
+	Provider        string  `json:"provider"` // "claude" or "ollama"
+	Model           string  `json:"model"`
+	Effort          string  `json:"effort"` // Claude only
+	MonthlyLimitUSD float64 `json:"monthly_limit_usd"`
+	Ollama          Ollama  `json:"ollama"`
+}
+
+// Ollama configures a local model.
+type Ollama struct {
+	URL           string `json:"url"`
+	ContextTokens int64  `json:"context_tokens"`
 }
 
 // YtDlp configures the YouTube downloader.
@@ -36,6 +59,11 @@ type Whisper struct {
 func Default() Config {
 	return Config{
 		DataDir: "data",
+		Notes:   Notes{Language: "tr", Detail: "normal"},
+		LLM: LLM{
+			Provider: "claude", Model: "claude-haiku-5-5", Effort: "medium", MonthlyLimitUSD: 5,
+			Ollama: Ollama{URL: "http://127.0.0.1:11434", ContextTokens: 32768},
+		},
 		YtDlp:   YtDlp{Path: "yt-dlp", JSRuntime: "node"},
 		Whisper: Whisper{Python: "python", Model: "medium", Device: "cuda", ComputeType: "int8"},
 	}
