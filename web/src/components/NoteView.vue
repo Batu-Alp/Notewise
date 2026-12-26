@@ -5,6 +5,7 @@ import { clock, languageName } from '../lib/format.js'
 import { renderNote } from '../lib/markdown.js'
 import { getNote, state } from '../state.js'
 import AppIcon from './AppIcon.vue'
+import ExportMenu from './ExportMenu.vue'
 import NoteDetails from './NoteDetails.vue'
 import NoteOutline from './NoteOutline.vue'
 
@@ -84,6 +85,7 @@ watch(() => state.connectionError, (error) => {
             <AppIcon name="external" /> {{ t('note.watch') }}
           </a>
           <button type="button" @click="copy"><AppIcon name="copy" /> {{ t('note.copy') }}</button>
+          <ExportMenu :key="note.id" :note-id="note.id" />
           <button type="button" @click="$emit('delete', note)"><AppIcon name="trash" /> {{ t('note.delete') }}</button>
           <span role="status">{{ copyResult && t(copyResult) }}</span>
         </div>

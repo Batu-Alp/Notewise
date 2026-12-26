@@ -157,6 +157,8 @@ export async function deleteNote(id) {
 }
 
 export const getNote = (id) => checked(api.note(id))
+export const exportNote = (id, format) => checked(api.exportNote(id, format))
+export const saveToObsidian = (id) => checked(api.saveToObsidian(id))
 
 export function dismissFinished(id) {
   state.finished = state.finished.filter((job) => job.id !== id)

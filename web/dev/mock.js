@@ -45,6 +45,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
   const settings = {
     language: 'tr', detail: 'normal', details: DETAILS, provider: 'claude', model: 'claude-haiku-5-5',
     ready: !notReady, problem: notReady ? 'ANTHROPIC_API_KEY is empty in .env' : '',
+    exports: ['docx', 'pdf', 'obsidian'],
   }
 
   function end(job, status, fields = {}) {
@@ -139,6 +140,14 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
     return item
   }
 
+  async function sendExport(req, res, id) {
+    const { format } = JSON.parse(await read(req, 1 << 16))
+    if (!['docx', 'pdf'].includes(format)) throw invalid('unknown export format')
+    const name = encodeURIComponent(`${find(notes, id).title}.${format}`)
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=utf-8''${name}` })
+    res.end('sample')
+  }
+
   async function route(req, path) {
     const [, name, id, action] = path.split('/')
     switch (`${req.method} ${name}${id === undefined ? '' : id === 'file' ? '/file' : '/id'}${action ? `/${action}` : ''}`) {
@@ -168,6 +177,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       }
       case 'GET notes': return [200, { notes: notes.map(publicNote) }]
       case 'GET notes/id': return [200, find(notes, id)]
+      case 'POST notes/id/obsidian': return [200, { path: `C:\\vault\\${find(notes, id).title}.md` }]
       case 'DELETE notes/id': {
         const note = find(notes, id)
         notes = notes.filter((n) => n !== note)
@@ -194,6 +204,8 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       }
       const video = /^\/api\/videos\/([\w-]{11})\/thumbnail$/.exec(pathname)?.[1]
       if (video) return sendPicture(res, video)
+      const exported = /^\/api\/notes\/(\d+)\/export$/.exec(pathname)?.[1]
+      if (exported && req.method === 'POST') return await sendExport(req, res, exported)
       if (pathname.startsWith('/api/')) return sendJSON(...await route(req, pathname.slice(4)))
       await sendFile(res, pathname)
     } catch (error) {
