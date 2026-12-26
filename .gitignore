@@ -37,3 +37,10 @@ __pycache__/
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Worktrees of parallel agents
+/.claude/worktrees/
+
+# Web interface
+node_modules/
+/web/dist/
