@@ -6,7 +6,56 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Batu-Alp/Notewise/internal/process/processtest"
 )
+
+func TestMain(m *testing.M) {
+	processtest.Main(m, processtest.Programs{"python": fakePiper, "ffmpeg": fakeFFmpeg})
+}
+
+func fakePiper(args []string) error {
+	text, err := os.ReadFile(processtest.Value(args, "--input-file"))
+	if err != nil {
+		return err
+	}
+	if string(text) == "fail" {
+		return errors.New("Traceback\nValueError: bad voice")
+	}
+	return os.WriteFile(processtest.Value(args, "--output-file"), text, 0o600)
+}
+
+func fakeFFmpeg(args []string) error {
+	sound, err := os.ReadFile(processtest.Value(args, "-i"))
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(args[len(args)-1], []byte("mp3 "+string(sound)+" "+processtest.Value(args, "-metadata")), 0o600)
+}
+
+func TestSpeakWithoutTheTools(t *testing.T) {
+	s := &Speaker{Python: processtest.Path(t, "python"), FFmpeg: processtest.Path(t, "ffmpeg"),
+		Voices: map[string]string{"tr": "voice.onnx"}, ListDir: t.TempDir(), TempDir: t.TempDir()}
+	out := filepath.Join(t.TempDir(), "audio", "1.mp3")
+	if err := s.Speak(t.Context(), "Push ışığı", "tr", "Başlık", out); err != nil {
+		t.Fatal(err)
+	}
+	const want = "mp3 puş ışığı title=Başlık"
+	if err := s.Speak(t.Context(), "fail", "tr", "", out); err == nil || !strings.HasSuffix(err.Error(), ": ValueError: bad voice") {
+		t.Errorf("got %v", err)
+	}
+	if data, _ := os.ReadFile(out); string(data) != want {
+		t.Errorf("a failure must keep the old file: got %q", data)
+	}
+
+	if err := os.Mkdir(filepath.Join(s.TempDir, "speech-1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s.RemoveLeftovers()
+	if left, _ := os.ReadDir(s.TempDir); len(left) > 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}
 
 func TestRespell(t *testing.T) {
 	list, err := pronunciation(t.TempDir(), "tr")
@@ -49,7 +98,7 @@ func TestSpeakNeedsAVoice(t *testing.T) {
 	}
 }
 
-// TestSpeak needs the programs: set PIPER_PYTHON and PIPER_VOICE to run it.
+// TestSpeak needs the real programs: set PIPER_PYTHON and PIPER_VOICE to run it.
 func TestSpeak(t *testing.T) {
 	python, voice := os.Getenv("PIPER_PYTHON"), os.Getenv("PIPER_VOICE")
 	if python == "" || voice == "" {
