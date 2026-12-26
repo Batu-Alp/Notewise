@@ -40,7 +40,7 @@ func newEnv(t *testing.T) *env {
 	dir := t.TempDir()
 	m := jobs.New(s, nil, dir, logger)
 	return &env{store: s, manager: m, log: log, options: Options{
-		Jobs: m, Store: s, UploadDir: dir, Logger: logger,
+		Jobs: m, Store: s, UploadDir: dir, Logger: logger, Export: &fakeExporter{},
 		Settings: Settings{
 			Language: "tr", Detail: "normal", Provider: "claude", Model: "claude-haiku-5-5",
 			Problem: "ANTHROPIC_API_KEY is empty in .env", MonthlyLimitUSD: 5,

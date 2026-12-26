@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/config"
+	"github.com/Batu-Alp/Notewise/internal/export"
 	"github.com/Batu-Alp/Notewise/internal/jobs"
 	"github.com/Batu-Alp/Notewise/internal/notes"
 	"github.com/Batu-Alp/Notewise/internal/pipeline"
@@ -90,6 +91,7 @@ func serveOn(ctx context.Context, cfg config.Config, listener net.Listener, star
 		Handler: server.New(server.Options{
 			Jobs: manager, Store: a.Store, Settings: settings, UploadDir: uploads, Web: webui.Handler(),
 			FetchThumbnail: youtube.Thumbnail, ThumbnailDir: filepath.Join(cfg.DataDir, "thumbnails"),
+			Export: export.New(cfg.Export, filepath.Join(cfg.DataDir, "tmp")),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

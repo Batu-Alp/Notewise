@@ -19,6 +19,7 @@ Notes contain only what is said. Code that is shown on the screen but not read o
 - Go 1.27 and [Node.js](https://nodejs.org) 22 or newer to build
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp), which also needs Node.js for YouTube
 - Python with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), an NVIDIA GPU, and the `medium` model already downloaded
+- Optional, to export notes: [Pandoc](https://pandoc.org)
 - An Anthropic API key, or [Ollama](https://ollama.com)
 
 ## Setup
