@@ -16,8 +16,9 @@ Every error has a 4xx or 5xx status and this body. `message` can be shown to the
 | 400 | `invalid_link` | Not a single YouTube video |
 | 403 | `forbidden` | Unknown `Host`, or a write from another origin |
 | 404 | `not_found` | No such job, note or path |
+| 405 | `method_not_allowed` | Wrong method for the path |
 | 409 | `duplicate` | The same video, language and detail level is already queued or running |
-| 409 | `invalid_state` | The job's status does not allow this |
+| 409 | `invalid_state` | The job's status does not allow this, or an uploaded file is needed again |
 | 413 | `too_large` | The upload is over the size limit |
 | 415 | `unsupported_media_type` | Wrong `Content-Type` |
 | 500 | `internal` | Details are only in the server log |

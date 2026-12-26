@@ -1,5 +1,6 @@
 {
   "data_dir": "data",
+  "port": 8765,
   "notes": {
     "language": "tr",
     "detail": "normal"

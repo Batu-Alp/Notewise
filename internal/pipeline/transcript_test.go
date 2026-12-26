@@ -8,12 +8,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Batu-Alp/Notewise/internal/store"
 	"github.com/Batu-Alp/Notewise/internal/transcript"
 	"github.com/Batu-Alp/Notewise/internal/whisper"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
 )
 
 type fakeDownloader struct {
+	video       *youtube.Metadata
 	subtitle    string
 	subtitleErr error
 	audioCalls  int
@@ -30,12 +32,49 @@ func (f *fakeDownloader) DownloadAudio(_ context.Context, _, dir string) (string
 	return path, os.WriteFile(path, []byte("audio"), 0o600)
 }
 
+func (f *fakeDownloader) Metadata(context.Context, string) (*youtube.Metadata, error) {
+	return f.video, nil
+}
+
+// fakeStore keeps results in memory.
+type fakeStore struct {
+	videos      map[string]store.Video
+	transcripts map[string]*transcript.Transcript
+	notes       []store.Note
+}
+
+func (f *fakeStore) Video(_ context.Context, id string) (store.Video, error) {
+	if v, ok := f.videos[id]; ok {
+		return v, nil
+	}
+	return store.Video{}, store.ErrNotFound
+}
+
+func (f *fakeStore) UpsertVideo(_ context.Context, v store.Video) error {
+	f.videos[v.ID] = v
+	return nil
+}
+
+func (f *fakeStore) LoadTranscript(_ context.Context, id string) (*transcript.Transcript, error) {
+	return f.transcripts[id], nil
+}
+
+func (f *fakeStore) SaveTranscript(_ context.Context, t *transcript.Transcript) error {
+	f.transcripts[t.VideoID] = t
+	return nil
+}
+
+func (f *fakeStore) CreateNote(ctx context.Context, n store.Note) (int64, error) {
+	f.notes = append(f.notes, n)
+	return int64(len(f.notes)), ctx.Err()
+}
+
 type fakeTranscriber struct {
 	err      error
 	language string
 }
 
-func (f *fakeTranscriber) Transcribe(_ context.Context, audio, language string, progress func(float64)) (*whisper.Result, error) {
+func (f *fakeTranscriber) Transcribe(_ context.Context, audio, _, language string, progress func(float64)) (*whisper.Result, error) {
 	f.language = language
 	if _, err := os.Stat(audio); err != nil {
 		return nil, err
@@ -44,22 +83,25 @@ func (f *fakeTranscriber) Transcribe(_ context.Context, audio, language string, 
 		return nil, f.err
 	}
 	progress(1)
-	return &whisper.Result{Language: "tr", Segments: []transcript.Segment{{Start: 0, End: 2, Text: "merhaba"}}}, nil
+	return &whisper.Result{Language: "tr", Duration: 2, Segments: []transcript.Segment{{Start: 0, End: 2, Text: "merhaba"}}}, nil
 }
 
 func newPipeline(t *testing.T, d *fakeDownloader, tr *fakeTranscriber) *Pipeline {
 	dir := t.TempDir()
 	return &Pipeline{
 		Downloader: d, Transcriber: tr,
-		Transcripts: transcript.Store{Dir: filepath.Join(dir, "transcripts")},
-		TempDir:     filepath.Join(dir, "tmp"),
-		Log:         t.Logf,
+		Store:    &fakeStore{videos: map[string]store.Video{}, transcripts: map[string]*transcript.Transcript{}},
+		NotesDir: filepath.Join(dir, "notes"),
+		TempDir:  filepath.Join(dir, "tmp"),
+		Log:      t.Logf,
 	}
 }
 
+func ignore(store.Stage, *int) {}
+
 func assertNoTempFiles(t *testing.T, p *Pipeline) {
 	t.Helper()
-	if left, _ := filepath.Glob(filepath.Join(p.TempDir, "*")); len(left) > 0 {
+	if left, _ := filepath.Glob(filepath.Join(p.TempDir, "job-*")); len(left) > 0 {
 		t.Errorf("temporary files were not deleted: %v", left)
 	}
 }
@@ -79,7 +121,7 @@ func TestTranscriptUsesSubtitles(t *testing.T) {
 	d := &fakeDownloader{subtitle: subtitleFile(strings.Repeat("word ", 100))}
 	p := newPipeline(t, d, &fakeTranscriber{})
 
-	got, err := p.Transcript(t.Context(), englishVideo())
+	got, err := p.Transcript(t.Context(), englishVideo(), "", ignore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +139,7 @@ func TestTranscriptFallsBackToWhisper(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newPipeline(t, d, &fakeTranscriber{})
-			got, err := p.Transcript(t.Context(), englishVideo())
+			got, err := p.Transcript(t.Context(), englishVideo(), "", ignore)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +157,7 @@ func TestTranscriptNeverTranscribesTwice(t *testing.T) {
 	video := &youtube.Metadata{ID: "bbbbbbbbbbb", Language: "tr-TR", Duration: 60}
 
 	for range 2 {
-		if _, err := p.Transcript(t.Context(), video); err != nil {
+		if _, err := p.Transcript(t.Context(), video, "", ignore); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -129,7 +171,7 @@ func TestTranscriptNeverTranscribesTwice(t *testing.T) {
 
 func TestTranscriptDeletesAudioWhenWhisperFails(t *testing.T) {
 	p := newPipeline(t, &fakeDownloader{}, &fakeTranscriber{err: errors.New("out of memory")})
-	if _, err := p.Transcript(t.Context(), &youtube.Metadata{ID: "ccccccccccc"}); err == nil {
+	if _, err := p.Transcript(t.Context(), &youtube.Metadata{ID: "ccccccccccc"}, "", ignore); err == nil {
 		t.Error("expected an error")
 	}
 	assertNoTempFiles(t, p)

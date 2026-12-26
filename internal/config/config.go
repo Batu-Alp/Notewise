@@ -13,6 +13,7 @@ import (
 // Config holds the settings a user can change in config.json.
 type Config struct {
 	DataDir string  `json:"data_dir"`
+	Port    int     `json:"port"` // of the web interface, on this computer only
 	Notes   Notes   `json:"notes"`
 	LLM     LLM     `json:"llm"`
 	YtDlp   YtDlp   `json:"yt_dlp"`
@@ -59,6 +60,7 @@ type Whisper struct {
 func Default() Config {
 	return Config{
 		DataDir: "data",
+		Port:    8765,
 		Notes:   Notes{Language: "tr", Detail: "normal"},
 		LLM: LLM{
 			Provider: "claude", Model: "claude-haiku-5-5", Effort: "medium", MonthlyLimitUSD: 5,
