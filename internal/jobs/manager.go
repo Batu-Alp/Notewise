@@ -26,7 +26,10 @@ const (
 	pollInterval = 5 * time.Second // in case a wake-up is not enough, such as after a store error
 	retryDelay   = 5 * time.Second // between attempts after a store error
 	writeTimeout = 10 * time.Second
-	saveAttempts = 5
+
+	// A stopping server cannot wait long for the database.
+	stopAttempts = 5
+	stopDelay    = 200 * time.Millisecond
 )
 
 // Store is the part of the database that the manager needs.
@@ -250,8 +253,8 @@ func (m *Manager) reporter(ctx context.Context, id int64) Report {
 	}
 }
 
-// finish saves the result of a job. It keeps trying for a while, because the
-// job would otherwise stay running until the next start.
+// finish saves the result of a job. It keeps trying until the server stops,
+// because the job would otherwise stay running until the next start.
 func (m *Manager) finish(ctx, jobCtx context.Context, job store.Job, noteID int64, jobErr error) {
 	m.mu.Lock()
 	// From here on the result is fixed and the job can no longer be cancelled.
@@ -261,12 +264,17 @@ func (m *Manager) finish(ctx, jobCtx context.Context, job store.Job, noteID int6
 	err := m.saveResult(ctx, job, status, noteID, jobErr)
 	m.mu.Unlock()
 
-	for attempt := 1; err != nil; attempt++ {
+	for stopped := 0; err != nil; {
 		m.log.Error("cannot save the job's result", "job", job.ID, "status", status, "error", err)
-		if attempt == saveAttempts || errors.Is(err, store.ErrState) || errors.Is(err, store.ErrNotFound) {
+		if errors.Is(err, store.ErrState) || errors.Is(err, store.ErrNotFound) {
 			return
 		}
-		sleep(ctx, retryDelay)
+		if !sleep(ctx, retryDelay) {
+			if stopped++; stopped == stopAttempts {
+				return
+			}
+			time.Sleep(stopDelay)
+		}
 		m.mu.Lock()
 		err = m.saveResult(ctx, job, status, noteID, jobErr)
 		m.mu.Unlock()

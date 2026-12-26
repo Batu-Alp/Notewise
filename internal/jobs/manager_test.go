@@ -115,6 +115,7 @@ func TestJobsRunInOrderOneAtATime(t *testing.T) {
 			t.Errorf("duplicate: got error %v", err)
 		}
 		time.Sleep(4 * time.Minute)
+		synctest.Wait()
 		if want := []string{"a", "b", "c"}; !slices.Equal(order, want) {
 			t.Errorf("order = %v, want %v", order, want)
 		}
@@ -357,7 +358,7 @@ func TestPanicFailsOnlyTheJob(t *testing.T) {
 
 func TestResultIsSavedAfterStoreErrors(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		failures := 3
+		failures := 20
 		s := &jobstest.Store{}
 		s.Fail = func(method string) error {
 			if method == "FinishJob" && failures > 0 {
@@ -379,12 +380,43 @@ func TestResultIsSavedAfterStoreErrors(t *testing.T) {
 		if _, err := m.Cancel(t.Context(), id); !errors.Is(err, store.ErrState) {
 			t.Errorf("cancel of a finished job: got error %v", err)
 		}
-		time.Sleep(time.Minute)
+		time.Sleep(5 * time.Minute)
 		wantStatus(t, s, id, store.Done)
 		if exists(newJob.UploadPath) {
 			t.Error("the upload was kept")
 		}
 	})
+}
+
+func TestShutdownWithBrokenStore(t *testing.T) {
+	for name, failures := range map[string]int{"recovers": 3, "stays broken": 1000} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &jobstest.Store{}
+				s.Fail = func(method string) error {
+					if method == "FinishJob" && failures > 0 {
+						failures--
+						return errors.New("database is locked")
+					}
+					return nil
+				}
+				m := newManager(s, untilCancelled, "")
+				stop := start(t, m)
+				id := create(t, m, youtubeJob("a"))
+				synctest.Wait()
+				begin := time.Now()
+				stop()
+				if took := time.Since(begin); took > 2*time.Second {
+					t.Errorf("stopping took %v", took)
+				}
+				want := store.Interrupted
+				if name == "stays broken" {
+					want = store.Running // marked at the next start
+				}
+				wantStatus(t, s, id, want)
+			})
+		})
+	}
 }
 
 func TestStoreErrorsDoNotCauseHotLoop(t *testing.T) {
