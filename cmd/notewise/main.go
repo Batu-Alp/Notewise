@@ -44,11 +44,11 @@ func main() {
 
 func start(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "serve" {
-		configPath, err := parseServeArgs(args[1:], os.Stderr)
+		opts, err := parseServeArgs(args[1:], os.Stderr)
 		if err != nil {
 			return err
 		}
-		return serve(ctx, configPath)
+		return serve(ctx, opts)
 	}
 	opts, err := parseArgs(args, os.Stderr)
 	if err != nil {
@@ -67,7 +67,7 @@ func parseArgs(args []string, output io.Writer) (options, error) {
 	flags.StringVar(&opts.detail, "detail", "", "detail `level`: short, normal or detailed (default from the settings file)")
 	flags.Usage = func() {
 		fmt.Fprintln(output, "Usage: notewise [options] <YouTube link or video file>")
-		fmt.Fprintln(output, "       notewise serve [-config file]")
+		fmt.Fprintln(output, "       notewise serve [-config file] [-open=false]")
 		flags.PrintDefaults()
 	}
 

@@ -17,26 +17,35 @@ import (
 	"github.com/Batu-Alp/Notewise/internal/jobs"
 	"github.com/Batu-Alp/Notewise/internal/notes"
 	"github.com/Batu-Alp/Notewise/internal/pipeline"
+	"github.com/Batu-Alp/Notewise/internal/process"
 	"github.com/Batu-Alp/Notewise/internal/server"
 	"github.com/Batu-Alp/Notewise/internal/store"
+	webui "github.com/Batu-Alp/Notewise/web"
 )
 
-func parseServeArgs(args []string, output io.Writer) (configPath string, err error) {
-	flags := flag.NewFlagSet("notewise serve", flag.ContinueOnError)
-	flags.SetOutput(output)
-	flags.StringVar(&configPath, "config", "config.json", "settings `file`")
-	if err := flags.Parse(args); err != nil {
-		return "", err
-	}
-	if flags.NArg() > 0 {
-		return "", fmt.Errorf("unexpected argument %q", flags.Arg(0))
-	}
-	return configPath, nil
+type serveOptions struct {
+	configPath string
+	open       bool
 }
 
-// serve runs the API until ctx ends.
-func serve(ctx context.Context, configPath string) error {
-	cfg, err := config.Load(configPath)
+func parseServeArgs(args []string, output io.Writer) (serveOptions, error) {
+	var opts serveOptions
+	flags := flag.NewFlagSet("notewise serve", flag.ContinueOnError)
+	flags.SetOutput(output)
+	flags.StringVar(&opts.configPath, "config", "config.json", "settings `file`")
+	flags.BoolVar(&opts.open, "open", true, "open the web interface in the browser")
+	if err := flags.Parse(args); err != nil {
+		return opts, err
+	}
+	if flags.NArg() > 0 {
+		return opts, fmt.Errorf("unexpected argument %q", flags.Arg(0))
+	}
+	return opts, nil
+}
+
+// serve runs the API and the web interface until ctx ends.
+func serve(ctx context.Context, opts serveOptions) error {
+	cfg, err := config.Load(opts.configPath)
 	if err != nil {
 		return err
 	}
@@ -47,10 +56,18 @@ func serve(ctx context.Context, configPath string) error {
 		return fmt.Errorf("start the server (is Notewise already running?): %w", err)
 	}
 	defer listener.Close()
-	return serveOn(ctx, cfg, listener)
+	return serveOn(ctx, cfg, listener, func(url string) {
+		if !opts.open {
+			return
+		}
+		if err := process.OpenBrowser(url); err != nil {
+			logProgress("Open the address above in your browser. It could not be opened automatically: %v", err)
+		}
+	})
 }
 
-func serveOn(ctx context.Context, cfg config.Config, listener net.Listener) error {
+// serveOn calls started with the address once requests are answered.
+func serveOn(ctx context.Context, cfg config.Config, listener net.Listener, started func(url string)) error {
 	a, err := openApp(ctx, cfg)
 	if err != nil {
 		return err
@@ -69,7 +86,9 @@ func serveOn(ctx context.Context, cfg config.Config, listener net.Listener) erro
 	uploads := filepath.Join(cfg.DataDir, "tmp", "uploads")
 	manager := jobs.New(a.Store, processor{a}, uploads, slog.Default())
 	web := &http.Server{
-		Handler:           server.New(server.Options{Jobs: manager, Store: a.Store, Settings: settings, UploadDir: uploads}),
+		Handler: server.New(server.Options{
+			Jobs: manager, Store: a.Store, Settings: settings, UploadDir: uploads, Web: webui.Handler(),
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -86,7 +105,9 @@ func serveOn(ctx context.Context, cfg config.Config, listener net.Listener) erro
 		served <- web.Serve(listener)
 		stop()
 	}()
-	logProgress("Notewise is running on http://%s. Press Ctrl+C to stop.", listener.Addr())
+	url := "http://" + listener.Addr().String()
+	logProgress("Notewise is running on %s. Press Ctrl+C to stop.", url)
+	go started(url)
 
 	<-ctx.Done()
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
