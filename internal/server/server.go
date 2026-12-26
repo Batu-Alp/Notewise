@@ -49,7 +49,8 @@ type Settings struct {
 	MonthlyLimitUSD float64
 }
 
-// Options configures the server. Jobs, Store, Settings and UploadDir are required.
+// Options configures the server. Jobs, Store, Settings, UploadDir
+// and Listen are required.
 type Options struct {
 	Jobs           Jobs
 	Store          Store
@@ -66,6 +67,7 @@ type Options struct {
 	ThumbnailDir   string
 
 	Export Exporter // nil means that notes cannot be exported
+	Listen Listener // spoken versions of notes
 }
 
 type server struct {
@@ -87,20 +89,24 @@ func New(o Options) http.Handler {
 	s := &server{Options: o, api: http.NewServeMux()}
 
 	for pattern, h := range map[string]handlerFunc{
-		"GET /api/settings":              s.settings,
-		"GET /api/videos/{id}/thumbnail": s.thumbnail,
-		"GET /api/jobs":                  s.listJobs,
-		"POST /api/jobs":                 s.createJob,
-		"POST /api/jobs/file":            s.uploadJob,
-		"GET /api/jobs/{id}":             s.getJob,
-		"POST /api/jobs/{id}/cancel":     s.cancelJob,
-		"POST /api/jobs/{id}/retry":      s.retryJob,
-		"GET /api/notes":                 s.listNotes,
-		"GET /api/notes/{id}":            s.getNote,
-		"DELETE /api/notes/{id}":         s.deleteNote,
-		"POST /api/notes/{id}/export":    s.exportNote,
-		"POST /api/notes/{id}/obsidian":  s.saveToObsidian,
-		"GET /api/usage":                 s.usage,
+		"GET /api/settings":                     s.settings,
+		"GET /api/videos/{id}/thumbnail":        s.thumbnail,
+		"GET /api/jobs":                         s.listJobs,
+		"POST /api/jobs":                        s.createJob,
+		"POST /api/jobs/file":                   s.uploadJob,
+		"GET /api/jobs/{id}":                    s.getJob,
+		"POST /api/jobs/{id}/cancel":            s.cancelJob,
+		"POST /api/jobs/{id}/retry":             s.retryJob,
+		"GET /api/notes":                        s.listNotes,
+		"GET /api/notes/{id}":                   s.getNote,
+		"DELETE /api/notes/{id}":                s.deleteNote,
+		"POST /api/notes/{id}/export":           s.exportNote,
+		"POST /api/notes/{id}/obsidian":         s.saveToObsidian,
+		"GET /api/notes/{id}/listening":         s.getListening,
+		"POST /api/notes/{id}/listening":        s.startListening,
+		"POST /api/notes/{id}/listening/cancel": s.cancelListening,
+		"GET /api/notes/{id}/listening/audio":   s.listeningAudio,
+		"GET /api/usage":                        s.usage,
 	} {
 		s.api.Handle(pattern, s.handle(h))
 	}

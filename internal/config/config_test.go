@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ func write(t *testing.T, name, content string) string {
 
 func TestLoadMissingFileUsesDefaults(t *testing.T) {
 	cfg, err := Load(filepath.Join(t.TempDir(), "none.json"))
-	if err != nil || cfg != Default() {
+	if err != nil || !reflect.DeepEqual(cfg, Default()) {
 		t.Errorf("got %+v, %v", cfg, err)
 	}
 }
@@ -40,7 +41,7 @@ func TestLoadRejectsUnknownField(t *testing.T) {
 
 func TestExampleMatchesDefaults(t *testing.T) {
 	cfg, err := Load("../../config.example.json")
-	if err != nil || cfg != Default() {
+	if err != nil || !reflect.DeepEqual(cfg, Default()) {
 		t.Errorf("config.example.json differs from the defaults: %+v, %v", cfg, err)
 	}
 }

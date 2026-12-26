@@ -16,10 +16,12 @@ import (
 	"github.com/Batu-Alp/Notewise/internal/config"
 	"github.com/Batu-Alp/Notewise/internal/export"
 	"github.com/Batu-Alp/Notewise/internal/jobs"
+	"github.com/Batu-Alp/Notewise/internal/listen"
 	"github.com/Batu-Alp/Notewise/internal/notes"
 	"github.com/Batu-Alp/Notewise/internal/pipeline"
 	"github.com/Batu-Alp/Notewise/internal/process"
 	"github.com/Batu-Alp/Notewise/internal/server"
+	"github.com/Batu-Alp/Notewise/internal/speech"
 	"github.com/Batu-Alp/Notewise/internal/store"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
 	webui "github.com/Batu-Alp/Notewise/web"
@@ -87,11 +89,14 @@ func serveOn(ctx context.Context, cfg config.Config, listener net.Listener, star
 	}
 	uploads := filepath.Join(cfg.DataDir, "tmp", "uploads")
 	manager := jobs.New(a.Store, processor{a}, uploads, slog.Default())
+	listening := a.listenManager(cfg)
+	defer listening.Close() // before the database is closed
 	web := &http.Server{
 		Handler: server.New(server.Options{
 			Jobs: manager, Store: a.Store, Settings: settings, UploadDir: uploads, Web: webui.Handler(),
 			FetchThumbnail: youtube.Thumbnail, ThumbnailDir: filepath.Join(cfg.DataDir, "thumbnails"),
 			Export: export.New(cfg.Export, filepath.Join(cfg.DataDir, "tmp")),
+			Listen: listening,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -139,4 +144,26 @@ func (p processor) Process(ctx context.Context, job store.Job, report jobs.Repor
 	}
 	note, err := p.pipeline.Process(ctx, req, pipeline.Report(report))
 	return note.ID, err
+}
+
+// listenManager makes the spoken versions of notes.
+func (a *app) listenManager(cfg config.Config) *listen.Manager {
+	voice := &speech.Speaker{
+		Python: cfg.Speech.Python, FFmpeg: cfg.Speech.FFmpeg, Voices: cfg.Speech.Voices,
+		ListDir: cfg.DataDir, TempDir: filepath.Join(cfg.DataDir, "tmp"),
+	}
+	voice.RemoveLeftovers()
+	return listen.New(a.Store, voice, a.writeScript, filepath.Join(cfg.DataDir, "audio"), slog.Default())
+}
+
+func (a *app) writeScript(ctx context.Context, n store.Note) (store.Listening, error) {
+	if a.problem != nil {
+		return store.Listening{}, a.problem
+	}
+	video := &youtube.Metadata{ID: n.Video.ID, Title: n.Video.Title}
+	script, call, err := notes.WriteScript(ctx, a.pipeline.Generator, video, n.Language, n.Markdown)
+	return store.Listening{
+		Script: script, Model: call.Model,
+		InputTokens: call.InputTokens, OutputTokens: call.OutputTokens, CostUSD: call.CostUSD,
+	}, err
 }

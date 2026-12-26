@@ -19,7 +19,7 @@ Every error has a 4xx or 5xx status and this body. `message` can be shown to the
 | 405 | `method_not_allowed` | Wrong method for the path |
 | 409 | `duplicate` | The same video, language and detail level is already queued or running |
 | 409 | `export_unavailable` | A program or setting for this export is missing |
-| 409 | `invalid_state` | The job's status does not allow this, or an uploaded file is needed again |
+| 409 | `invalid_state` | The status does not allow this, or an uploaded file is needed again |
 | 413 | `too_large` | The upload is over the size limit |
 | 415 | `unsupported_media_type` | Wrong `Content-Type` |
 | 500 | `internal` | Details are only in the server log |
@@ -80,11 +80,32 @@ Clients poll `GET /api/jobs` once a second while a job is queued or running.
 |---|---|
 | `GET /api/notes` | 200 and `{"notes": [...]}`, newest first |
 | `GET /api/notes/{id}` | 200 and the note with one more field, `markdown` |
-| `DELETE /api/notes/{id}` | 204. The `.md` file stays on disk. |
+| `DELETE /api/notes/{id}` | 204. The `.md` file stays on disk, the spoken version is deleted. |
 | `POST /api/notes/{id}/export` with `{"format": "docx"}` or `"pdf"` | 200 and the file, with its name in `Content-Disposition` |
 | `POST /api/notes/{id}/obsidian` | 200 and `{"path": "..."}`. Existing files are never changed: a note that is already there is not saved again, a different one gets a number. |
 
 The Markdown is a model's output about untrusted text: render it without raw HTML and allow only `https` links.
+
+### Listening
+
+A spoken version of a note: a script by the model, then an MP3 by a computer voice.
+
+```json
+{"status": "done", "error": "", "script": "Bu video, kuyrukları anlatıyor.",
+ "audio_url": "/api/notes/3/listening/audio?v=1798275780000"}
+```
+
+- `status`: `none`, `queued`, `writing` (the script), `speaking` (the MP3), `done`, `failed` with `error`.
+- `script` and `audio_url` are `""` while they do not exist. A language without a voice in the settings file gets only a script. A script can exist with the status `none`, after a cancel.
+
+| Request | Answer |
+|---|---|
+| `GET /api/notes/{id}/listening` | 200 and the object above. Poll it once a second during the work. |
+| `POST /api/notes/{id}/listening` | 202 and the object. Makes the MP3, also again. The model is only called when there is no script. During the work it changes nothing. |
+| `POST /api/notes/{id}/listening/cancel` | 202 and the object. The work ends a moment later. |
+| `GET /api/notes/{id}/listening/audio` | 200 or 206 and the MP3 |
+
+The work is lost when the program stops, but not the script. Deleting the note deletes both.
 
 ## Pictures
 
