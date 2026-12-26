@@ -63,7 +63,7 @@ async function loadNotes() {
 
 // These two are extras: without them the page still works, and a server that
 // is gone is already reported by the poll.
-async function loadUsage() {
+export async function loadUsage() {
   state.usage = await api.usage().catch(() => state.usage)
 }
 async function loadSettings() {
@@ -159,6 +159,9 @@ export async function deleteNote(id) {
 export const getNote = (id) => checked(api.note(id))
 export const exportNote = (id, format) => checked(api.exportNote(id, format))
 export const saveToObsidian = (id) => checked(api.saveToObsidian(id))
+export const getListening = (id) => checked(api.listening(id))
+export const startListening = (id) => checked(api.startListening(id))
+export const cancelListening = (id) => checked(api.cancelListening(id))
 
 export function dismissFinished(id) {
   state.finished = state.finished.filter((job) => job.id !== id)

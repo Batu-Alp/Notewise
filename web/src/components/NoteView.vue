@@ -6,6 +6,7 @@ import { renderNote } from '../lib/markdown.js'
 import { getNote, state } from '../state.js'
 import AppIcon from './AppIcon.vue'
 import ExportMenu from './ExportMenu.vue'
+import ListenPanel from './ListenPanel.vue'
 import NoteDetails from './NoteDetails.vue'
 import NoteOutline from './NoteOutline.vue'
 
@@ -96,6 +97,7 @@ watch(() => state.connectionError, (error) => {
             <summary>{{ t('note.outline') }}</summary>
             <NoteOutline :note-id="note.id" :outline="rendered.outline" @open="showSection" />
           </details>
+          <ListenPanel :key="note.id" :note="note" />
           <div class="card paper">
             <p v-if="note.source === 'youtube'" class="quiet times-hint">{{ t('note.timesHint') }}</p>
             <!-- The only v-html in the app: renderNote escapes HTML in the note. -->

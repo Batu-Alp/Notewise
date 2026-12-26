@@ -10,6 +10,7 @@ const SHAPES = {
   external: 'M8 4.5H4v11.5h11.5V12M11.5 3.5h5v5M16.5 3.5L9.5 10.5',
   back: 'M12 4.5L6.5 10l5.5 5.5',
   check: 'M4.5 10.5l3.5 3.5 7.5-8',
+  sound: 'M3.5 13v-3a6.5 6.5 0 0113 0v3M3.5 11.5H6v5H3.5zM14 11.5h2.5v5H14z',
   search: 'M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM13 13l4 4',
 }
 defineProps({ name: { type: String, required: true } })

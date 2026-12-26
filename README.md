@@ -2,7 +2,7 @@
 
 Turns a YouTube link or a local video file into Markdown notes with clickable timestamps, in the language and detail level you choose. Runs on your own computer.
 
-Work in progress: the browser interface, the command line and export to Word, PDF and Obsidian work. Audio comes next.
+Work in progress: the browser interface, the command line, export to Word, PDF and Obsidian, and audio versions work.
 
 ## How it works
 
@@ -20,6 +20,7 @@ Notes contain only what is said. Code that is shown on the screen but not read o
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp), which also needs Node.js for YouTube
 - Python with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), an NVIDIA GPU, and the `medium` model already downloaded
 - Optional, to export notes: [Pandoc](https://pandoc.org) for Word and PDF, and Microsoft Edge for PDF
+- Optional, to listen to notes: Python with [piper-tts](https://github.com/OHF-Voice/piper1-gpl), a [Piper voice](https://huggingface.co/rhasspy/piper-voices) for each language, and [ffmpeg](https://ffmpeg.org)
 - An Anthropic API key, or [Ollama](https://ollama.com)
 
 ## Setup
@@ -56,6 +57,18 @@ An open note can be saved as a Word or PDF file or added to Obsidian. These sett
 - `edge`: only when Microsoft Edge is not in its usual folder. It prints the PDF with an empty temporary profile and without network access.
 - `obsidian_dir`: a folder in your vault for the notes. The folder above it must exist. Files that are already there are never changed.
 
+### Listening
+
+An open note can be turned into a talk to play on the go. The model rewrites the note as spoken text, which counts towards the monthly limit, and Piper reads it into an MP3 on your computer. These settings are in the `speech` part of `config.json`:
+
+- `python`: the Python that has piper-tts installed.
+- `ffmpeg`: the program.
+- `voices`: the `.onnx` file of a voice for each language code, such as `{"tr": "C:/voices/tr_TR-dfki-medium.onnx"}`. Its `.onnx.json` file must be next to it. A language without a voice gets only the text.
+
+The Turkish voice reads some English terms badly, so `data/pronunciation.tr.txt` lists how to spell them for it. You can change the list, or add `pronunciation.<language>.txt` for another language, and then make the audio again. That does not call the model.
+
+Piper and its voices are not part of Notewise. Each voice has its own license: `tr_TR-dfki-medium` is CC BY-NC-SA 4.0, so its audio is not for commercial use.
+
 ### Command line
 
 ```
@@ -68,7 +81,7 @@ Instead of a link you can give the path of a video file. It is transcribed on yo
 
 ## Data
 
-Notes, transcripts, jobs and model usage are kept in `data/notewise.db`. Each note is also a `.md` file in `data/notes`. Files of the first version are imported on start.
+Notes, transcripts, jobs and model usage are kept in `data/notewise.db`. Each note is also a `.md` file in `data/notes`, and audio is in `data/audio`. Files of the first version are imported on start.
 
 ## Cost
 

@@ -54,6 +54,20 @@ test('a job runs, makes a note, and the note can be deleted', async () => {
   assert.equal((await ended(created.id)).note_id, null)
 })
 
+test('the spoken version of a note', async () => {
+  const { id } = (await api.notes()).find((n) => n.language === 'tr')
+  assert.equal((await api.listening(id)).status, 'none')
+  await assert.rejects(api.cancelListening(id), { code: 'invalid_state' })
+  assert.equal((await api.startListening(id)).status, 'queued')
+  assert.equal((await api.cancelListening(id)).status, 'none')
+  await api.startListening(id)
+  let spoken
+  do spoken = await api.listening(id)
+  while (!['done', 'failed'].includes(spoken.status))
+  assert.notEqual(spoken.script, '')
+  assert.equal((await fetch(spoken.audio_url)).status, 200)
+})
+
 test('failure, retry and cancel', async () => {
   const { id } = await api.createJob(job('failfailfai'))
   assert.equal((await ended(id)).status, 'failed')
