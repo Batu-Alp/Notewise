@@ -19,6 +19,7 @@ var _ Exporter = (*export.Exporter)(nil)
 
 var exportTypes = map[export.Format]string{
 	export.Word: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	export.PDF:  "application/pdf",
 }
 
 func (s *server) exportFormats() []export.Format {
