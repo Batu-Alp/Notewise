@@ -99,6 +99,7 @@ func New(o Options) http.Handler {
 		"GET /api/notes/{id}":            s.getNote,
 		"DELETE /api/notes/{id}":         s.deleteNote,
 		"POST /api/notes/{id}/export":    s.exportNote,
+		"POST /api/notes/{id}/obsidian":  s.saveToObsidian,
 		"GET /api/usage":                 s.usage,
 	} {
 		s.api.Handle(pattern, s.handle(h))

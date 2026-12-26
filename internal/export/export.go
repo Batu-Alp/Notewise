@@ -24,6 +24,9 @@ type Format string
 const (
 	Word Format = "docx"
 	PDF  Format = "pdf"
+
+	// Obsidian notes are saved in a folder and not returned as a file.
+	Obsidian Format = "obsidian"
 )
 
 // ErrUnavailable means that a program or a setting for a format is missing.
@@ -39,17 +42,23 @@ type Exporter struct {
 	pandoc  string // empty when missing
 	edge    string // empty when missing
 	tempDir string
-	busy    chan struct{}
+
+	obsidianDir string // empty when not set
+	busy        chan struct{}
 }
 
 // New finds the programs. A missing one only turns off its formats. It also
 // deletes what a killed export has left in tempDir.
 func New(cfg config.Export, tempDir string) *Exporter {
+	obsidianDir := cfg.ObsidianDir
+	if path, err := filepath.Abs(obsidianDir); err == nil && obsidianDir != "" {
+		obsidianDir = path
+	}
 	leftovers, _ := filepath.Glob(filepath.Join(tempDir, tempPrefix+"*"))
 	for _, dir := range leftovers {
 		_ = os.RemoveAll(dir)
 	}
-	return &Exporter{pandoc: find(cfg.Pandoc), edge: findEdge(cfg.Edge), tempDir: tempDir, busy: make(chan struct{}, 1)}
+	return &Exporter{pandoc: find(cfg.Pandoc), edge: findEdge(cfg.Edge), tempDir: tempDir, obsidianDir: obsidianDir, busy: make(chan struct{}, 1)}
 }
 
 func find(program string) string {
@@ -71,6 +80,9 @@ func (e *Exporter) Formats() []Format {
 		if e.edge != "" {
 			formats = append(formats, PDF)
 		}
+	}
+	if e.obsidianDir != "" {
+		formats = append(formats, Obsidian)
 	}
 	return formats
 }

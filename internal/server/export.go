@@ -13,6 +13,7 @@ import (
 type Exporter interface {
 	Formats() []export.Format
 	File(ctx context.Context, n store.Note, format export.Format) ([]byte, error)
+	ToObsidian(n store.Note) (string, error)
 }
 
 var _ Exporter = (*export.Exporter)(nil)
@@ -60,5 +61,25 @@ func (s *server) exportNote(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	_, _ = w.Write(data)
+	return nil
+}
+
+func (s *server) saveToObsidian(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	if s.Export == nil {
+		return export.ErrUnavailable
+	}
+	note, err := s.Store.Note(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	path, err := s.Export.ToObsidian(note)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"path": path})
 	return nil
 }

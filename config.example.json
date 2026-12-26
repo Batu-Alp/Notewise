@@ -28,6 +28,7 @@
   },
   "export": {
     "pandoc": "pandoc",
-    "edge": ""
+    "edge": "",
+    "obsidian_dir": ""
   }
 }

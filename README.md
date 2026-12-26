@@ -2,7 +2,7 @@
 
 Turns a YouTube link or a local video file into Markdown notes with clickable timestamps, in the language and detail level you choose. Runs on your own computer.
 
-Work in progress: the browser interface and the command line work. Export comes next.
+Work in progress: the browser interface, the command line and export to Word, PDF and Obsidian work. Audio comes next.
 
 ## How it works
 
@@ -47,6 +47,14 @@ This opens the interface in your browser. Paste a link or choose a video file, t
 Jobs run one at a time in the background. A job that was running when the server stopped is marked as interrupted and can be retried.
 
 `-open=false` does not open the browser, and `port` in `config.json` changes the port (default 8765). The interface uses the HTTP API in [docs/api.md](docs/api.md).
+
+### Export
+
+An open note can be saved as a Word or PDF file or added to Obsidian. These settings are in the `export` part of `config.json`:
+
+- `pandoc`: the program, needed for Word and PDF.
+- `edge`: only when Microsoft Edge is not in its usual folder. It prints the PDF with an empty temporary profile and without network access.
+- `obsidian_dir`: a folder in your vault for the notes. The folder above it must exist. Files that are already there are never changed.
 
 ### Command line
 

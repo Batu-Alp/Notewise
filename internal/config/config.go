@@ -59,8 +59,9 @@ type Whisper struct {
 
 // Export configures how notes are turned into other formats.
 type Export struct {
-	Pandoc string `json:"pandoc"`
-	Edge   string `json:"edge"` // prints PDFs; empty looks in the usual folders
+	ObsidianDir string `json:"obsidian_dir"` // a folder in a vault; empty turns this off
+	Pandoc      string `json:"pandoc"`
+	Edge        string `json:"edge"` // prints PDFs; empty looks in the usual folders
 }
 
 // Default returns settings that find every tool on PATH.
