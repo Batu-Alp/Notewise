@@ -23,6 +23,19 @@ def emit(**message):
     print(json.dumps(message), flush=True)
 
 
+def check_audio(path):
+    """Fail before the slow model load if there is nothing to transcribe."""
+    import av
+
+    try:
+        with av.open(path, metadata_errors="ignore") as media:
+            has_audio = bool(media.streams.audio)
+    except av.error.InvalidDataError:
+        sys.exit("this is not a video or audio file, or it is damaged")
+    if not has_audio:
+        sys.exit("the video has no sound")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("audio")
@@ -32,6 +45,7 @@ def main():
     parser.add_argument("--language", default="")
     args = parser.parse_args()
 
+    check_audio(args.audio)
     add_cuda_libraries()
     from faster_whisper import WhisperModel
 

@@ -70,7 +70,10 @@ func (r *Runner) Transcribe(ctx context.Context, media, dir, language string, pr
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("whisper: %w: %s", err, lastLine(stderr.String()))
+		if msg := lastLine(stderr.String()); msg != "" {
+			return nil, fmt.Errorf("whisper: %s", msg)
+		}
+		return nil, fmt.Errorf("whisper: %w", err)
 	}
 	return result, readErr
 }
