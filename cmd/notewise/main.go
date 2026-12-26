@@ -17,6 +17,7 @@ import (
 	"github.com/Batu-Alp/Notewise/internal/config"
 	"github.com/Batu-Alp/Notewise/internal/notes"
 	"github.com/Batu-Alp/Notewise/internal/pipeline"
+	"github.com/Batu-Alp/Notewise/internal/process"
 	"github.com/Batu-Alp/Notewise/internal/store"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
 )
@@ -32,6 +33,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if err := process.StopChildrenOnExit(); err != nil {
+		logProgress("Warning: %v", err)
+	}
 	if err := start(ctx, os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)

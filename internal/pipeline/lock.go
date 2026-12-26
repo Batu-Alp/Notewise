@@ -10,6 +10,9 @@ import (
 	"time"
 )
 
+// tempPrefix starts the name of the temporary folder of a run.
+const tempPrefix = "job-"
+
 // errLocked means that another process holds the lock.
 var errLocked = errors.New("locked by another process")
 
@@ -37,3 +40,27 @@ func lock(ctx context.Context, path string, waiting func()) (io.Closer, error) {
 		}
 	}
 }
+
+// RemoveLeftovers deletes the temporary folders of runs that were killed. It
+// does nothing while another process works on a video.
+func (p *Pipeline) RemoveLeftovers() error {
+	dirs, err := filepath.Glob(filepath.Join(p.TempDir, tempPrefix+"*"))
+	if err != nil || len(dirs) == 0 {
+		return err
+	}
+	held, err := tryLock(p.lockPath())
+	if errors.Is(err, errLocked) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer held.Close()
+	var problems []error
+	for _, dir := range dirs {
+		problems = append(problems, os.RemoveAll(dir))
+	}
+	return errors.Join(problems...)
+}
+
+func (p *Pipeline) lockPath() string { return filepath.Join(p.TempDir, "notewise.lock") }

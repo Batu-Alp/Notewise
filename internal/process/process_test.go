@@ -14,7 +14,10 @@ import (
 // TestMain lets the test program play the parent and the child.
 func TestMain(m *testing.M) {
 	switch os.Getenv("NOTEWISE_TEST_ROLE") {
-	case "parent":
+	case "parent", "job parent":
+		if os.Getenv("NOTEWISE_TEST_ROLE") == "job parent" && StopChildrenOnExit() != nil {
+			os.Exit(1)
+		}
 		child := exec.Command(os.Args[0])
 		child.Env = append(os.Environ(), "NOTEWISE_TEST_ROLE=child")
 		child.Stdout = os.Stdout
@@ -36,6 +39,15 @@ func TestCancelStopsChildren(t *testing.T) {
 	defer cancel()
 	cmd := Command(ctx, os.Args[0])
 	cmd.Env = append(os.Environ(), "NOTEWISE_TEST_ROLE=parent")
+	address := startParent(t, cmd)
+	cancel()
+	_ = cmd.Wait()
+	waitUntilGone(t, address)
+}
+
+// startParent returns the address on which the child of cmd listens.
+func startParent(t *testing.T, cmd *exec.Cmd) string {
+	t.Helper()
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -47,14 +59,15 @@ func TestCancelStopsChildren(t *testing.T) {
 	if !lines.Scan() {
 		t.Fatal("the child did not start")
 	}
-	address := lines.Text()
+	return lines.Text()
+}
 
-	cancel()
-	_ = cmd.Wait()
+func waitUntilGone(t *testing.T, address string) {
+	t.Helper()
 	for range 50 {
 		conn, err := net.Dial("tcp", address)
 		if err != nil {
-			return // the child is gone
+			return
 		}
 		conn.Close()
 		time.Sleep(50 * time.Millisecond)

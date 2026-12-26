@@ -108,3 +108,30 @@ func TestLockIsExclusive(t *testing.T) {
 	}
 	again.Close()
 }
+
+func TestRemoveLeftovers(t *testing.T) {
+	p := &Pipeline{TempDir: t.TempDir()}
+	left := filepath.Join(p.TempDir, tempPrefix+"1")
+	upload := filepath.Join(p.TempDir, "uploads", "upload-1.mp4")
+	for _, path := range []string{filepath.Join(left, "audio.webm"), upload} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
+
+	held, err := tryLock(p.lockPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.RemoveLeftovers(); err != nil || !exists(left) {
+		t.Errorf("deleted the files of a running process (error %v)", err)
+	}
+	held.Close()
+	if err := p.RemoveLeftovers(); err != nil || exists(left) || !exists(upload) {
+		t.Errorf("error %v, leftover there: %v, upload there: %v", err, exists(left), exists(upload))
+	}
+}

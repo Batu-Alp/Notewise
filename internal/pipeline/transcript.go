@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/notes"
 	"github.com/Batu-Alp/Notewise/internal/store"
@@ -70,11 +68,10 @@ func (p *Pipeline) Transcript(ctx context.Context, m *youtube.Metadata, file str
 		return saved, nil
 	}
 
-	p.removeOldTempDirs()
 	if err := os.MkdirAll(p.TempDir, 0o755); err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp(p.TempDir, "job-")
+	dir, err := os.MkdirTemp(p.TempDir, tempPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -169,14 +166,4 @@ func (p *Pipeline) fromMedia(ctx context.Context, m *youtube.Metadata, path, dir
 	return &transcript.Transcript{
 		VideoID: m.ID, Language: result.Language, Source: transcript.Whisper, Segments: result.Segments,
 	}, nil
-}
-
-// removeOldTempDirs deletes audio left behind by a run that was killed.
-func (p *Pipeline) removeOldTempDirs() {
-	dirs, _ := filepath.Glob(filepath.Join(p.TempDir, "job-*"))
-	for _, dir := range dirs {
-		if info, err := os.Stat(dir); err == nil && time.Since(info.ModTime()) > 24*time.Hour {
-			_ = os.RemoveAll(dir)
-		}
-	}
 }

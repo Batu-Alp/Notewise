@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/notes"
@@ -26,7 +25,7 @@ type Request struct {
 // Process turns a video into notes and saves them in the database and as a
 // Markdown file. Only one process works on a video at a time.
 func (p *Pipeline) Process(ctx context.Context, req Request, report Report) (store.Note, error) {
-	held, err := lock(ctx, filepath.Join(p.TempDir, "notewise.lock"), func() { report(store.StageWaiting, nil) })
+	held, err := lock(ctx, p.lockPath(), func() { report(store.StageWaiting, nil) })
 	if err != nil {
 		return store.Note{}, err
 	}

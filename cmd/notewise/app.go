@@ -36,7 +36,7 @@ func openApp(ctx context.Context, cfg config.Config) (*app, error) {
 	}
 	budget := &llm.Budget{LimitUSD: cfg.LLM.MonthlyLimitUSD, Ledger: db, Now: time.Now}
 	problem := chooseModel(cfg.LLM, budget)
-	return &app{
+	a := &app{
 		Store:   db,
 		problem: problem,
 		pipeline: &pipeline.Pipeline{
@@ -54,7 +54,11 @@ func openApp(ctx context.Context, cfg config.Config) (*app, error) {
 			TempDir:   filepath.Join(cfg.DataDir, "tmp"),
 			Log:       logProgress,
 		},
-	}, nil
+	}
+	if err := a.pipeline.RemoveLeftovers(); err != nil {
+		logProgress("Cannot delete old temporary files: %v", err)
+	}
+	return a, nil
 }
 
 // chooseModel sets the client and the price from the settings.
