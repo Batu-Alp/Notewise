@@ -129,3 +129,7 @@ npm --prefix web test
 The tests need no network, GPU or API key: fake programs stand in for yt-dlp, Whisper, Piper and ffmpeg. Tests of the real Word and PDF export are skipped when Pandoc or Edge is missing.
 
 `npm --prefix web run mock` starts a stand-in for the server with sample data, and `npm --prefix web run dev` the interface with live reload. After a build, `npm --prefix web run demo` records the picture above. It needs Microsoft Edge and ffmpeg.
+
+## License
+
+[MIT](LICENSE). The external programs, models and voices have their own licenses.
