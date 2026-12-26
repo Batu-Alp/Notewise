@@ -4,6 +4,7 @@ import { filterNotes } from '../src/lib/filter.js'
 import { clock, elapsed, fileSize, languageName, percent, usd } from '../src/lib/format.js'
 import { activeJobs, endKey, openProblems, stepOf, STEPS, takeEnded } from '../src/lib/jobs.js'
 import { languageOptions } from '../src/lib/languages.js'
+import { fileName, obsidianLink } from '../src/lib/export.js'
 import { initialChoice } from '../src/lib/prefs.js'
 import { problemKey } from '../src/lib/problems.js'
 import { noteHash, parseHash } from '../src/lib/route.js'
@@ -124,4 +125,12 @@ test('a saved choice is used only where it is valid', () => {
   assert.deepEqual(initialChoice(null, settings), { language: 'tr', detail: 'normal' })
   assert.deepEqual(initialChoice({ language: 'de', detail: 'gone' }, settings), { language: 'de', detail: 'normal' })
   assert.deepEqual(initialChoice({ language: 'x1', detail: 'short' }, settings), { language: 'tr', detail: 'short' })
+})
+
+test('exported files keep their names', () => {
+  assert.equal(fileName("attachment; filename*=utf-8''I%C5%9F%C4%B1k%20h%C4%B1z%C4%B1.docx", 'x'), 'Işık hızı.docx')
+  assert.equal(fileName('attachment; filename="My notes.pdf"', 'x'), 'My notes.pdf')
+  assert.equal(fileName('attachment; filename=a.pdf', 'x'), 'a.pdf')
+  assert.equal(fileName(null, 'notes.pdf'), 'notes.pdf')
+  assert.equal(obsidianLink('E:\\a b\\ı&#.md'), 'obsidian://open?path=E%3A%5Ca%20b%5C%C4%B1%26%23.md')
 })

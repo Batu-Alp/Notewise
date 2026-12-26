@@ -175,6 +175,13 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 .note-head h1 { max-width: 46rem; font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2rem); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .note-head .quiet { margin: 0.5rem 0 1rem; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.tools [role="status"] { order: 1; } /* a message must not move the buttons */
+.menu { position: relative; }
+.menu summary { list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu[open] summary { border-color: var(--blue); color: var(--blue); }
+.menu ul { position: absolute; z-index: 1; top: calc(100% + 0.25rem); left: 0; min-width: 100%; padding: 0.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.menu li button { width: 100%; justify-content: flex-start; color: var(--ink); white-space: nowrap; }
 .columns { display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 2.5rem; }
 .paper { padding: clamp(1.25rem, 4vw, 2.5rem); }
 .times-hint { margin-bottom: 1.5rem; }

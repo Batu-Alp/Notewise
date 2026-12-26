@@ -108,6 +108,15 @@ const tr = {
   'transcript.auto captions': 'YouTube\'un otomatik altyazısı',
   'transcript.whisper': 'Bilgisayarında konuşma tanıma (Whisper)',
 
+  'export.menu': 'Dışa aktar',
+  'export.docx': 'Word dosyası',
+  'export.pdf': 'PDF dosyası',
+  'export.obsidian': 'Obsidian\'a ekle',
+  'export.busy': 'Hazırlanıyor…',
+  'export.saved': 'Obsidian\'a eklendi.',
+  'export.open': 'Obsidian\'da aç',
+  'export.failed': 'Dosya hazırlanamadı. Tekrar dene.',
+
   'settings.title': 'Ayarlar',
   'settings.look': 'Görünüm',
   'settings.language': 'Uygulama dili',
@@ -135,6 +144,7 @@ const tr = {
   'error.not_found': 'Bu kayıt artık yok. Sayfayı yenile.',
   'error.duplicate': 'Bu videonun notu zaten hazırlanıyor.',
   'error.invalid_state': 'Bu işlem artık yapılamıyor, durum değişmiş.',
+  'error.export_unavailable': 'Bu dışa aktarma ayarlanmamış. config.json içindeki export bölümünü kontrol et.',
   'error.too_large': 'Dosya çok büyük. Daha küçük bir video seç.',
   'error.internal': 'Notewise\'da bir sorun oldu. Tekrar dene, sürerse programı yeniden aç.',
 }
@@ -249,6 +259,15 @@ const en = {
   'transcript.auto captions': 'YouTube\'s automatic captions',
   'transcript.whisper': 'Speech recognition on your computer (Whisper)',
 
+  'export.menu': 'Export',
+  'export.docx': 'Word file',
+  'export.pdf': 'PDF file',
+  'export.obsidian': 'Add to Obsidian',
+  'export.busy': 'Preparing…',
+  'export.saved': 'Added to Obsidian.',
+  'export.open': 'Open in Obsidian',
+  'export.failed': 'The file could not be made. Try again.',
+
   'settings.title': 'Settings',
   'settings.look': 'Appearance',
   'settings.language': 'App language',
@@ -276,6 +295,7 @@ const en = {
   'error.not_found': 'This item no longer exists. Reload the page.',
   'error.duplicate': 'Notes on this video are already being made.',
   'error.invalid_state': 'This is no longer possible because something has changed.',
+  'error.export_unavailable': 'This export is not set up. Check the export part of config.json.',
   'error.too_large': 'The file is too large. Choose a smaller video.',
   'error.internal': 'Something went wrong in Notewise. Try again, and reopen the program if it keeps happening.',
 }

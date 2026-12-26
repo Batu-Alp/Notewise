@@ -6,6 +6,7 @@ const SHAPES = {
   video: 'M2.5 5h10v10h-10zM12.5 8.5l5-2.5v8l-5-2.5z',
   trash: 'M4 5.5h12M8 5.5V3.5h4v2M5.5 5.5l.75 11h7.5l.75-11M8.5 8.5v5M11.5 8.5v5',
   copy: 'M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7',
+  download: 'M10 3.5v9M6.5 9.5L10 13l3.5-3.5M4 16.5h12',
   external: 'M8 4.5H4v11.5h11.5V12M11.5 3.5h5v5M16.5 3.5L9.5 10.5',
   back: 'M12 4.5L6.5 10l5.5 5.5',
   check: 'M4.5 10.5l3.5 3.5 7.5-8',

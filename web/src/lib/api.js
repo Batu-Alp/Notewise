@@ -1,4 +1,7 @@
+import { fileName } from './export.js'
+
 const TIMEOUT_MS = 10_000
+const EXPORT_TIMEOUT_MS = 130_000 // the server gives up after two minutes
 
 export class ApiError extends Error {
   constructor(code, message = '', status = 0) {
@@ -22,15 +25,17 @@ export function toApiError(status, body) {
   return new ApiError(status >= 500 ? 'offline' : 'unexpected', `HTTP ${status}`, status)
 }
 
+const send = (method, path, body, timeout = TIMEOUT_MS) => fetch(`/api${path}`, {
+  method,
+  headers: body ? { 'Content-Type': 'application/json' } : undefined,
+  body: body && JSON.stringify(body),
+  signal: AbortSignal.timeout(timeout),
+})
+
 async function request(method, path, body) {
   let status, ok, text
   try {
-    const response = await fetch(`/api${path}`, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
+    const response = await send(method, path, body)
     ;({ status, ok } = response)
     text = await response.text()
   } catch {
@@ -45,6 +50,18 @@ async function request(method, path, body) {
   }
 }
 
+async function exportNote(id, format) {
+  let response, content
+  try {
+    response = await send('POST', `/notes/${id}/export`, { format }, EXPORT_TIMEOUT_MS)
+    content = await (response.ok ? response.blob() : response.text())
+  } catch {
+    throw new ApiError('offline')
+  }
+  if (!response.ok) throw toApiError(response.status, content)
+  return { blob: content, name: fileName(response.headers.get('Content-Disposition'), `notes.${format}`) }
+}
+
 export const api = {
   settings: () => request('GET', '/settings'),
   usage: () => request('GET', '/usage'),
@@ -55,6 +72,8 @@ export const api = {
   notes: async () => (await request('GET', '/notes')).notes,
   note: (id) => request('GET', `/notes/${id}`),
   deleteNote: (id) => request('DELETE', `/notes/${id}`),
+  exportNote,
+  saveToObsidian: (id) => request('POST', `/notes/${id}/obsidian`),
 }
 
 /** Uploads a video. fetch() cannot report upload progress, XMLHttpRequest can. */
