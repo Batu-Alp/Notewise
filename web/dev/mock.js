@@ -34,9 +34,9 @@ const STEPS = [
   ['writing', null], ['writing', null], ['writing', null],
 ]
 
-export function createMock({ notReady = false, slowUpload = false, empty = false, tickMs = 1000 } = {}) {
-  let notes = empty ? [] : sampleNotes()
-  const jobs = empty ? [] : sampleJobs()
+export function createMock({ notReady = false, slowUpload = false, empty = false, tickMs = 1000, demo = null } = {}) {
+  let notes = demo?.notes ?? (empty ? [] : sampleNotes())
+  const jobs = empty || demo ? [] : sampleJobs()
   const cancelling = new Set()
   const spoken = new Map() // by note
   let step = 0
@@ -44,7 +44,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
   const now = () => new Date().toISOString()
   const publicNote = ({ markdown, ...note }) => note
   const settings = {
-    language: 'tr', detail: 'normal', details: DETAILS, provider: 'claude', model: 'claude-haiku-5-5',
+    language: demo ? 'en' : 'tr', detail: 'normal', details: DETAILS, provider: 'claude', model: 'claude-haiku-5-5',
     ready: !notReady, problem: notReady ? 'ANTHROPIC_API_KEY is empty in .env' : '',
     exports: ['docx', 'pdf', 'obsidian'],
   }
@@ -63,7 +63,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       title: job.title, channel: job.source === 'file' ? '' : 'Örnek Kanal', duration: 1104,
       language: job.language, detail: job.detail, transcript: 'whisper', model: settings.model,
       input_tokens: 5100, output_tokens: 2050, cost_usd: 0.0019, path: `data\\notes\\notes-${id}.md`,
-      created_at: now(), markdown: queueMarkdown,
+      created_at: now(), markdown: queueMarkdown, ...demo?.result,
     })
     end(job, 'done', { note_id: id })
   }
@@ -84,7 +84,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       next = { ...now, status: now.script ? 'speaking' : 'writing' }
     } else if (now.status === 'writing') {
       if (notReady) next = { ...none, status: 'failed', error: settings.problem }
-      else next = { ...now, status: note.language === 'tr' ? 'speaking' : 'done', script: 'Bu video, kuyrukları anlatıyor.\n\nKuyruk, işleri sıraya koyar.' }
+      else next = { ...now, status: note.language === 'tr' || demo ? 'speaking' : 'done', script: demo?.script ?? 'Bu video, kuyrukları anlatıyor.\n\nKuyruk, işleri sıraya koyar.' }
     } else if (now.status === 'speaking') {
       next = { ...now, status: 'done', audio_url: `/api/notes/${note.id}/listening/audio?v=${Date.now()}` }
     }
@@ -105,7 +105,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
     if (step >= STEPS.length) return finish(running)
     const [stage, percent] = STEPS[step]
     Object.assign(running, { stage, percent })
-    if (stage === 'subtitles') running.title ||= running.source === 'file' ? running.input : `Örnek video ${running.id}`
+    if (stage === 'subtitles') running.title ||= running.source === 'file' ? running.input : demo?.result.title ?? `Örnek video ${running.id}`
   }
 
   function addJob({ source, input, video_id, language = settings.language, detail = settings.detail }) {
@@ -235,7 +235,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       if (video) return sendPicture(res, video)
       const exported = /^\/api\/notes\/(\d+)\/export$/.exec(pathname)?.[1]
       if (exported && req.method === 'POST') return await sendExport(req, res, exported)
-      if (/^\/api\/notes\/\d+\/listening\/audio$/.test(pathname)) return sendAudio(res)
+      if (/^\/api\/notes\/\d+\/listening\/audio$/.test(pathname)) return sendAudio(res, demo ? 312 : 2)
       if (pathname.startsWith('/api/')) return sendJSON(...await route(req, pathname.slice(4)))
       await sendFile(res, pathname)
     } catch (error) {
@@ -286,10 +286,10 @@ function sendPicture(res, id) {
   res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="hsl(${hue} 45% 45%)"/></svg>`)
 }
 
-// The real server sends an MP3. This is two seconds of a quiet tone as WAV.
-function sendAudio(res) {
+// The real server sends an MP3. This is a quiet tone as WAV.
+function sendAudio(res, seconds) {
   const rate = 8000
-  const samples = Uint8Array.from({ length: rate * 2 }, (_, i) => 128 + 20 * Math.sin((i / rate) * 440 * 2 * Math.PI))
+  const samples = Uint8Array.from({ length: rate * seconds }, (_, i) => 128 + 20 * Math.sin((i / rate) * 440 * 2 * Math.PI))
   const head = Buffer.alloc(44)
   head.write('RIFF', 0)
   head.writeUInt32LE(36 + samples.length, 4)

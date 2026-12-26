@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "mock": "node dev/mock.js",
+    "demo": "node dev/demo.js",
     "test": "node --test"
   },
   "dependencies": {
