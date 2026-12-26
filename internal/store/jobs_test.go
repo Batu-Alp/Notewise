@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"math"
 	"sync/atomic"
 	"testing"
 )
@@ -193,6 +194,20 @@ func TestQueueOrder(t *testing.T) {
 	must(t, err)
 	if len(jobs) != 3 || jobs[0].ID != d.ID || jobs[1].ID != c.ID || jobs[2].ID != b.ID {
 		t.Errorf("wrong list: %+v", jobs)
+	}
+}
+
+// The cleanup of uploads needs every job, or it would delete files in use.
+func TestJobsDoesNotClampTheLimit(t *testing.T) {
+	s := openTest(t)
+	const n = 1500
+	_, err := s.db.Exec(`
+		WITH RECURSIVE i (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < ?)
+		INSERT INTO jobs (video_id, source, input, upload_path, language, detail, queue_pos, created_at)
+		SELECT 'v' || n, 'file', '', '', 'tr', 'short', n, 0 FROM i`, n)
+	must(t, err)
+	if jobs, err := s.Jobs(t.Context(), math.MaxInt32); err != nil || len(jobs) != n {
+		t.Errorf("got %d jobs, %v, want %d", len(jobs), err, n)
 	}
 }
 
