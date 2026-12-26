@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
+
+	"github.com/Batu-Alp/Notewise/internal/process"
 )
 
 // Metadata is the part of yt-dlp's video information that Notewise uses.
@@ -25,6 +25,7 @@ type Metadata struct {
 	Chapters          []Chapter          `json:"chapters"`
 	Subtitles         map[string][]Track `json:"subtitles"`          // written by people
 	AutomaticCaptions map[string][]Track `json:"automatic_captions"` // speech recognition and its translations
+	LocalFile         bool               `json:"-"`                  // a file of the user instead of a YouTube video
 }
 
 // Chapter is a section defined by the uploader.
@@ -86,8 +87,7 @@ func (c *Client) args(id string, extra ...string) []string {
 }
 
 func (c *Client) run(ctx context.Context, id string, extra ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, c.Path, c.args(id, extra...)...)
-	cmd.WaitDelay = 5 * time.Second
+	cmd := process.Command(ctx, c.Path, c.args(id, extra...)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

@@ -10,11 +10,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
+	"github.com/Batu-Alp/Notewise/internal/process"
 	"github.com/Batu-Alp/Notewise/internal/transcript"
 	"github.com/Batu-Alp/Notewise/scripts"
 )
@@ -28,25 +27,26 @@ type Runner struct {
 	CacheDir    string // Hugging Face cache; empty uses the default location
 }
 
-// Result is the recognized speech of one audio file.
+// Result is the recognized speech of one file.
 type Result struct {
 	Language string
+	Duration float64 // seconds
 	Segments []transcript.Segment
 }
 
-// Transcribe returns the speech in an audio file. An empty language means that
-// Whisper detects it. progress receives values from 0 to 1.
-func (r *Runner) Transcribe(ctx context.Context, audio, language string, progress func(float64)) (*Result, error) {
-	script := filepath.Join(filepath.Dir(audio), "transcribe.py")
+// Transcribe returns the speech in an audio or video file. An empty language
+// means that Whisper detects it. The script is kept in dir while it runs.
+// progress receives values from 0 to 1, the first one when the model is loaded.
+func (r *Runner) Transcribe(ctx context.Context, media, dir, language string, progress func(float64)) (*Result, error) {
+	script := filepath.Join(dir, "transcribe.py")
 	if err := os.WriteFile(script, scripts.Transcribe, 0o600); err != nil {
 		return nil, err
 	}
 	defer os.Remove(script)
 
-	cmd := exec.CommandContext(ctx, r.Python, "-I", "-X", "utf8", script,
+	cmd := process.Command(ctx, r.Python, "-I", "-X", "utf8", script,
 		"--model", r.Model, "--device", r.Device, "--compute-type", r.ComputeType,
-		"--language", language, "--", audio)
-	cmd.WaitDelay = 5 * time.Second
+		"--language", language, "--", media)
 	cmd.Env = os.Environ()
 	if r.CacheDir != "" {
 		cmd.Env = append(cmd.Env, "HF_HOME="+r.CacheDir)
@@ -86,7 +86,6 @@ type message struct {
 
 func read(r io.Reader, progress func(float64)) (*Result, error) {
 	var result Result
-	var duration float64
 	lines := bufio.NewScanner(r)
 	lines.Buffer(nil, 1<<20)
 	for lines.Scan() {
@@ -96,13 +95,14 @@ func read(r io.Reader, progress func(float64)) (*Result, error) {
 		}
 		switch m.Type {
 		case "info":
-			result.Language, duration = m.Language, m.Duration
+			result.Language, result.Duration = m.Language, m.Duration
+			progress(0)
 		case "segment":
 			if text := transcript.CleanText(m.Text); text != "" {
 				result.Segments = append(result.Segments, transcript.Segment{Start: m.Start, End: m.End, Text: text})
 			}
-			if duration > 0 {
-				progress(min(m.End/duration, 1))
+			if result.Duration > 0 {
+				progress(min(m.End/result.Duration, 1))
 			}
 		case "done":
 			return &result, nil
