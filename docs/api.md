@@ -83,6 +83,10 @@ Clients poll `GET /api/jobs` once a second while a job is queued or running.
 
 The Markdown is a model's output about untrusted text: render it without raw HTML and allow only `https` links.
 
+## Pictures
+
+`GET /api/videos/{video_id}/thumbnail`: 200 and a JPEG of 320x180 pixels, or 404 when there is none. The server downloads the picture from YouTube once, without cookies, and keeps it. Files have no picture.
+
 ## Usage
 
 `GET /api/usage`: the current calendar month.

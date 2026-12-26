@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { filterNotes } from '../src/lib/filter.js'
 import { clock, elapsed, fileSize, languageName, percent, usd } from '../src/lib/format.js'
-import { orderJobs, stateKey, takeEnded } from '../src/lib/jobs.js'
+import { activeJobs, endKey, openProblems, stepOf, STEPS, takeEnded } from '../src/lib/jobs.js'
+import { languageOptions } from '../src/lib/languages.js'
 import { initialChoice } from '../src/lib/prefs.js'
+import { problemKey } from '../src/lib/problems.js'
 import { noteHash, parseHash } from '../src/lib/route.js'
 import { messages, translate } from '../src/messages.js'
 
@@ -30,23 +32,47 @@ test('numbers', () => {
   assert.equal(languageName('!', 'tr'), '!')
 })
 
-test('every stage and status has a text in both languages', () => {
-  const stages = ['', 'waiting', 'metadata', 'subtitles', 'audio', 'loading_model', 'transcribing', 'writing']
-  const jobs = [
-    ...stages.map((stage) => ({ status: 'running', stage })),
-    ...['queued', 'failed', 'cancelled', 'interrupted'].map((status) => ({ status })),
-    { status: 'done', note_id: 1 }, { status: 'done', note_id: null },
-  ]
-  for (const lang of ['tr', 'en']) {
-    for (const job of jobs) assert.ok(translate(lang, stateKey(job)), `${lang} ${stateKey(job)}`)
+test('every stage belongs to a step with a text', () => {
+  const steps = ['', 'waiting', 'metadata', 'subtitles', 'audio', 'loading_model', 'transcribing', 'writing']
+    .map((stage) => STEPS[stepOf({ stage })])
+  assert.deepEqual(steps, ['fetch', 'fetch', 'fetch', 'fetch', 'fetch', 'listen', 'listen', 'write'])
+  for (const step of STEPS) assert.ok(translate('tr', `step.${step}`))
+})
+
+test('errors of the server become advice', () => {
+  const cases = {
+    key: ['ANTHROPIC_API_KEY is empty in .env', '.env not found: copy .env.example to .env and add your API key',
+      'write notes: the Anthropic API rejected the key; check ANTHROPIC_API_KEY in .env'],
+    limit: ['write notes: reserve model call: monthly spending limit: $4.9 of $5.00 is spent and this call could cost up to $0.2'],
+    notMedia: ['whisper: this is not a video or audio file, or it is damaged'],
+    silent: ['whisper: the video has no sound', 'no speech found in the video'],
+    fileGone: ['the video file is no longer there: open x', 'the uploaded file is no longer available: upload it again'],
+    live: ['live streams are supported only after the recording is ready', 'fetch metadata: yt-dlp: [youtube] x: This live event will begin in 2 hours.'],
+    unavailable: ['fetch metadata: yt-dlp: [youtube] x: Private video. Sign in if you\'ve been granted access', 'yt-dlp: [youtube] x: Video unavailable'],
+    refused: ['download audio: yt-dlp: unable to download video data: HTTP Error 403: Forbidden'],
+    offline: ['yt-dlp: Unable to download API page: [Errno 11001] getaddrinfo failed', 'call Claude: Post "x": dial tcp: lookup x: no such host'],
+    memory: ['whisper: RuntimeError: CUDA failed with error out of memory'],
+    other: ['', 'the model did not return timestamped sections'],
   }
-  assert.equal(stateKey({ status: 'done', note_id: null }), 'status.noteDeleted')
+  for (const [key, errors] of Object.entries(cases)) {
+    for (const error of errors) assert.equal(problemKey({ status: 'failed', error }), `problem.${key}`, error)
+    for (const lang of ['tr', 'en']) assert.ok(translate(lang, `problem.${key}`), key)
+  }
+  assert.equal(problemKey({ status: 'interrupted', error: '' }), 'problem.interrupted')
+})
+
+test('languages are offered by name', () => {
+  const tr = languageOptions('tr', 'tr')
+  assert.deepEqual(tr.slice(0, 3).map((o) => o.label), ['Türkçe', 'İngilizce', 'Almanca'])
+  assert.equal(tr.filter((o) => o.value === 'tr').length, 1)
+  // A language from the settings file stays available.
+  assert.ok(languageOptions('en', 'sv').some((o) => o.value === 'sv' && o.label === 'Swedish'))
 })
 
 test('both languages have the same keys and parameters', () => {
   const shape = (texts) => Object.entries(texts).map(([k, v]) => `${k} ${(v.match(/\{\w+\}/g) ?? []).sort()}`).sort()
   assert.deepEqual(shape(messages.tr), shape(messages.en))
-  assert.equal(translate('en', 'jobs.took', { time: '1:00' }), 'Took 1:00')
+  assert.equal(translate('en', 'work.elapsed', { time: '1:00' }), '1:00 so far')
   assert.equal(translate('en', 'nope'), undefined)
 })
 
@@ -69,9 +95,20 @@ test('routes', () => {
 
 test('jobs are shown in the order they run', () => {
   const list = [[5, 'queued'], [4, 'queued'], [3, 'running'], [2, 'failed'], [1, 'done']].map(([id, status]) => ({ id, status }))
-  const { active, finished } = orderJobs(list)
-  assert.deepEqual(active.map((j) => j.id), [3, 4, 5])
-  assert.deepEqual(finished.map((j) => j.id), [2, 1])
+  assert.deepEqual(activeJobs(list).map((j) => j.id), [3, 4, 5])
+})
+
+test('only problems that still matter are shown', () => {
+  const job = (id, status, video_id, more) => ({ id, status, video_id, language: 'tr', detail: 'short', finished_at: 't1', ...more })
+  const list = [
+    job(6, 'done', 'a'), job(5, 'failed', 'a'), // tried again with success
+    job(4, 'interrupted', 'b'), job(3, 'cancelled', 'c'), job(2, 'failed', 'd'),
+    job(1, 'failed', 'a', { language: 'en' }),
+  ]
+  const ids = (dismissed) => openProblems(list, dismissed).map((j) => j.id)
+  assert.deepEqual(ids([]), [4, 2, 1])
+  assert.deepEqual(ids([endKey(list[4])]), [4, 1])
+  assert.deepEqual(ids(['2@t0']), [4, 2, 1]) // it failed again after a retry
 })
 
 test('only jobs that end while watched are announced, once', () => {

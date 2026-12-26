@@ -20,8 +20,9 @@ md.renderer.rules.table_open = () => '<div class="table-scroll"><table>\n'
 md.renderer.rules.table_close = () => '</table></div>\n'
 
 /**
- * Renders a note. The outline lists the headings below the title; its ids are
- * also set on the headings in the HTML.
+ * Renders a note without its title and source, which the page shows itself.
+ * full is the whole note. The outline lists the headings below the title; its
+ * ids are also set on the headings in the HTML.
  */
 export function renderNote(markdown) {
   const env = {}
@@ -40,7 +41,10 @@ export function renderNote(markdown) {
       time: text.match(trailingClock)?.[1] ?? '',
     })
   })
-  return { html: md.renderer.render(tokens, md.options, env), outline }
+  const start = tokens.findIndex((t) => t.type === 'heading_open' && t.tag === 'h2')
+  const body = tokens[0]?.tag === 'h1' && start > 0 ? tokens.slice(start) : tokens
+  const render = (list) => md.renderer.render(list, md.options, env)
+  return { html: render(body), full: render(tokens), outline }
 }
 
 function plainText(inline) {

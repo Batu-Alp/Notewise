@@ -1,8 +1,10 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { errorText, t } from '../i18n.js'
+import { detailName, errorText, lang, t } from '../i18n.js'
+import { clock, languageName } from '../lib/format.js'
 import { renderNote } from '../lib/markdown.js'
 import { getNote, state } from '../state.js'
+import AppIcon from './AppIcon.vue'
 import NoteDetails from './NoteDetails.vue'
 import NoteOutline from './NoteOutline.vue'
 
@@ -16,6 +18,12 @@ const note = ref(null)
 const problem = ref(null)
 const copyResult = ref('')
 const rendered = computed(() => renderNote(note.value.markdown))
+const facts = computed(() => [
+  note.value.channel || t('notes.localFile'),
+  note.value.duration && clock(note.value.duration),
+  languageName(note.value.language, lang.value),
+  detailName(note.value.detail),
+].filter(Boolean).join(' · '))
 
 async function loadNote() {
   const id = props.id
@@ -40,9 +48,13 @@ function showSection(section) {
   heading?.focus({ preventScroll: true })
 }
 
+// Word and mail programs take the formatted text, editors the Markdown.
 async function copy() {
   try {
-    await navigator.clipboard.writeText(note.value.markdown)
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([rendered.value.full], { type: 'text/html' }),
+      'text/plain': new Blob([note.value.markdown], { type: 'text/plain' }),
+    })])
     copyResult.value = 'note.copied'
   } catch {
     copyResult.value = 'note.copyFailed'
@@ -62,21 +74,33 @@ watch(() => state.connectionError, (error) => {
 
 <template>
   <div class="note">
-    <a class="back" href="#/">{{ t('note.back') }}</a>
+    <a class="back" href="#/"><AppIcon name="back" /> {{ t('note.back') }}</a>
     <template v-if="note">
-      <div class="tools">
-        <button type="button" @click="copy">{{ t('note.copy') }}</button>
-        <button type="button" @click="$emit('delete', note)">{{ t('note.delete') }}</button>
-        <span role="status">{{ copyResult && t(copyResult) }}</span>
-      </div>
-      <NoteDetails :note="note" />
-      <details v-if="rendered.outline.length" class="outline-top">
-        <summary>{{ t('note.outline') }}</summary>
-        <NoteOutline :note-id="note.id" :outline="rendered.outline" @open="showSection" />
-      </details>
+      <header class="note-head">
+        <h1 :lang="note.language">{{ note.title || t('notes.untitled') }}</h1>
+        <p class="quiet">{{ facts }}</p>
+        <div class="tools">
+          <a v-if="note.url.startsWith('https://')" class="button" :href="note.url" target="_blank" rel="noopener noreferrer">
+            <AppIcon name="external" /> {{ t('note.watch') }}
+          </a>
+          <button type="button" @click="copy"><AppIcon name="copy" /> {{ t('note.copy') }}</button>
+          <button type="button" @click="$emit('delete', note)"><AppIcon name="trash" /> {{ t('note.delete') }}</button>
+          <span role="status">{{ copyResult && t(copyResult) }}</span>
+        </div>
+      </header>
       <div class="columns">
-        <!-- The only v-html in the app: renderNote escapes HTML in the note. -->
-        <article class="prose" :lang="note.language" v-html="rendered.html"></article>
+        <div>
+          <details v-if="rendered.outline.length" class="outline-top card">
+            <summary>{{ t('note.outline') }}</summary>
+            <NoteOutline :note-id="note.id" :outline="rendered.outline" @open="showSection" />
+          </details>
+          <div class="card paper">
+            <p v-if="note.source === 'youtube'" class="quiet times-hint">{{ t('note.timesHint') }}</p>
+            <!-- The only v-html in the app: renderNote escapes HTML in the note. -->
+            <article class="prose" :lang="note.language" v-html="rendered.html"></article>
+          </div>
+          <NoteDetails :note="note" />
+        </div>
         <aside v-if="rendered.outline.length" class="outline-side">
           <h2>{{ t('note.outline') }}</h2>
           <NoteOutline :note-id="note.id" :outline="rendered.outline" @open="showSection" />

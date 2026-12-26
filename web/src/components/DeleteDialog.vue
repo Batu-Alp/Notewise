@@ -36,7 +36,6 @@ async function confirm() {
     <template v-if="note">
       <h2 id="delete-title">{{ t('delete.title') }}</h2>
       <p>{{ t('delete.text', { title: note.title || t('notes.untitled') }) }}</p>
-      <p><code>{{ note.path }}</code></p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <div class="actions">
         <button type="button" autofocus @click="dialog.close()">{{ t('delete.cancel') }}</button>

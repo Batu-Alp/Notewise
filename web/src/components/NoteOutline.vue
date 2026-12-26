@@ -15,8 +15,8 @@ defineEmits(['open'])
       <li v-for="item in outline" :key="item.id" :class="`level-${item.level}`">
         <!-- The click also works when the hash already names this section. -->
         <a :href="noteHash(noteId, item.id)" @click="$emit('open', item.id)">
-          <span class="at">{{ item.time }}</span>
           <span>{{ item.title }}</span>
+          <span class="at">{{ item.time }}</span>
         </a>
       </li>
     </ol>
