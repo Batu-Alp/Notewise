@@ -1,8 +1,8 @@
 # Notewise
 
-Turns a YouTube link into Markdown notes with clickable timestamps, in the language and detail level you choose. Runs on your own computer.
+Turns a YouTube link or a local video file into Markdown notes with clickable timestamps, in the language and detail level you choose. Runs on your own computer.
 
-Work in progress: this is the command-line version. A browser interface, local video files and export come next.
+Work in progress: the command line and the local HTTP API work. A browser interface and export come next.
 
 ## How it works
 
@@ -35,8 +35,22 @@ Run it from the project folder:
 bin\notewise.exe -lang tr -detail normal "https://www.youtube.com/watch?v=..."
 ```
 
+Instead of a link you can give the path of a video file. It is transcribed on your computer, and its notes show times without links.
+
 `-detail` is `short`, `normal` or `detailed`. The path of the finished notes is printed at the end.
+
+### Server
+
+```
+bin\notewise.exe serve
+```
+
+This starts the HTTP API on `http://127.0.0.1:8765`, which only your own computer can reach. Jobs run one at a time in the background. A job that was running when the server stopped is marked as interrupted and can be retried. The API is described in [docs/api.md](docs/api.md), and `port` in `config.json` changes the port.
+
+## Data
+
+Notes, transcripts, jobs and model usage are kept in `data/notewise.db`. Each note is also a `.md` file in `data/notes`. Files of the first version are imported on start.
 
 ## Cost
 
-Each model call is written to `data/usage.jsonl` with its tokens and estimated cost. A call that could exceed `llm.monthly_limit_usd` is not made. Transcription is free, because it runs on your computer.
+Each model call is recorded in the database with its tokens and estimated cost. A call that could exceed `llm.monthly_limit_usd` is not made. Transcription is free, because it runs on your computer.

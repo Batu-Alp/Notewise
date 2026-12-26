@@ -23,7 +23,7 @@ func TestRead(t *testing.T) {
 	if got.Language != "tr" || !slices.Equal(got.Segments, want) {
 		t.Errorf("got %+v", got)
 	}
-	if !slices.Equal(progress, []float64{0.5, 1}) {
+	if !slices.Equal(progress, []float64{0, 0.5, 1}) {
 		t.Errorf("progress = %v", progress)
 	}
 }

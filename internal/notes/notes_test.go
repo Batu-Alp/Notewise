@@ -104,11 +104,31 @@ func TestLinkTimes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, removed := linkTimes(tt.in, video.ID, known)
+			got, removed := linkTimes(tt.in, video, known)
 			if got != tt.want || removed != tt.removed {
 				t.Errorf("got %q (%d removed), want %q (%d removed)", got, removed, tt.want, tt.removed)
 			}
 		})
+	}
+}
+
+func TestLocalFileHasNoLinks(t *testing.T) {
+	file := &youtube.Metadata{ID: "file-0123456789abcdef", Title: "ders 1.mp4", Duration: 3700, LocalFile: true}
+	g := &fakeGenerator{answer: "## [1:05] Images\n- [1:00:05] Point [2:22]"}
+	n, _, err := Write(t.Context(), g, file, text, "tr", Normal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `# ders 1.mp4
+
+**Kaynak:** ders 1.mp4 (1:01:40)  
+**Transcript:** auto captions (en)
+
+## Images (1:05)
+- (1:00:05) Point
+`
+	if n.Markdown != want || n.RemovedTimes != 1 {
+		t.Errorf("removed %d, got:\n%s", n.RemovedTimes, n.Markdown)
 	}
 }
 

@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -24,25 +21,57 @@ func (f *fakeClient) Generate(context.Context, Request) (*Response, error) {
 	return f.response, f.err
 }
 
-// newBudget charges $1 per million tokens in both directions.
-func newBudget(t *testing.T, client Client, limit float64) *Budget {
-	return &Budget{
-		Client: client, Price: Price{Input: 1, Output: 1}, LimitUSD: limit,
-		LogPath: filepath.Join(t.TempDir(), "data", "usage.jsonl"),
-		Now:     func() time.Time { return time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC) },
+// fakeLedger keeps calls in memory.
+type fakeLedger struct {
+	entries map[int64]Entry
+	nextID  int64
+	failed  error
+}
+
+func (f *fakeLedger) Reserve(_ context.Context, e Entry, limit float64) (int64, error) {
+	if f.failed != nil {
+		return 0, f.failed
 	}
+	total := e.CostUSD
+	for _, old := range f.entries {
+		total += old.CostUSD
+	}
+	if e.CostUSD > 0 && total > limit {
+		return 0, ErrLimit
+	}
+	f.nextID++
+	f.entries[f.nextID] = e
+	return f.nextID, nil
+}
+
+func (f *fakeLedger) Settle(ctx context.Context, id int64, e Entry) error {
+	f.entries[id] = e
+	return ctx.Err()
+}
+
+func (f *fakeLedger) Release(ctx context.Context, id int64) error {
+	delete(f.entries, id)
+	return ctx.Err()
+}
+
+// newBudget charges $1 per million tokens in both directions.
+func newBudget(client Client, limit float64) (*Budget, *fakeLedger) {
+	ledger := &fakeLedger{entries: map[int64]Entry{}}
+	return &Budget{
+		Client: client, Price: Price{Input: 1, Output: 1}, LimitUSD: limit, Ledger: ledger,
+		Now: func() time.Time { return time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC) },
+	}, ledger
 }
 
 func TestBudgetStopsBeforeLimit(t *testing.T) {
 	client := &fakeClient{response: &Response{Text: "ok", Usage: Usage{100_000, 400_000}}} // $0.50
-	b := newBudget(t, client, 1.2)
+	b, _ := newBudget(client, 1.2)
 	req := Request{MaxTokens: 600_000}
 
-	if _, entry, err := b.Generate(t.Context(), "video", req); err != nil || entry.CostUSD != 0.5 {
-		t.Fatalf("first call: %+v, %v", entry, err)
-	}
-	if _, _, err := b.Generate(t.Context(), "video", req); err != nil {
-		t.Fatalf("second call: %v", err)
+	for range 2 {
+		if _, entry, err := b.Generate(t.Context(), "video", req); err != nil || entry.CostUSD != 0.5 {
+			t.Fatalf("%+v, %v", entry, err)
+		}
 	}
 	if _, _, err := b.Generate(t.Context(), "video", req); !errors.Is(err, ErrLimit) {
 		t.Fatalf("third call: got %v, want ErrLimit", err)
@@ -50,41 +79,34 @@ func TestBudgetStopsBeforeLimit(t *testing.T) {
 	if client.calls != 2 {
 		t.Errorf("client was called %d times, want 2", client.calls)
 	}
-
-	b.Now = func() time.Time { return time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC) }
-	if _, _, err := b.Generate(t.Context(), "video", req); err != nil {
-		t.Errorf("new month: %v", err)
-	}
 }
 
-func TestBudgetLogsFailedCallsThatWereBilled(t *testing.T) {
-	b := newBudget(t, &fakeClient{response: &Response{Usage: Usage{10, 20}}, err: errTruncated}, 1)
-	if _, _, err := b.Generate(t.Context(), "video", Request{}); !errors.Is(err, errTruncated) {
-		t.Fatalf("got %v", err)
-	}
-	data, _ := os.ReadFile(b.LogPath)
-	if !strings.Contains(string(data), `"input_tokens":10,"output_tokens":20`) {
-		t.Errorf("log = %s", data)
-	}
-}
-
-func TestBudgetRefusesDamagedLog(t *testing.T) {
+func TestBudgetMakesNoCallItCannotRecord(t *testing.T) {
 	client := &fakeClient{response: &Response{}}
-	b := newBudget(t, client, 1)
-	_ = os.MkdirAll(filepath.Dir(b.LogPath), 0o755)
-	if err := os.WriteFile(b.LogPath, []byte("{\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	b, ledger := newBudget(client, 1)
+	ledger.failed = errors.New("disk full")
 	if _, _, err := b.Generate(t.Context(), "video", Request{}); err == nil || client.calls != 0 {
 		t.Errorf("got %v after %d calls", err, client.calls)
 	}
 }
 
-func TestBudgetAllowsFreeModelsWithoutLimit(t *testing.T) {
-	b := newBudget(t, &fakeClient{response: &Response{Text: "ok"}}, 0)
-	b.Price = Price{}
-	if _, _, err := b.Generate(t.Context(), "video", Request{MaxTokens: 1000}); err != nil {
-		t.Error(err)
+func TestBudgetRecordsCancelledCalls(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	b, ledger := newBudget(&fakeClient{response: &Response{Usage: Usage{10, 20}}, err: context.Canceled}, 1)
+	if _, _, err := b.Generate(ctx, "video", Request{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v", err)
+	}
+	if e := ledger.entries[1]; e.InputTokens != 10 || e.OutputTokens != 20 || e.Error != "context canceled" {
+		t.Errorf("recorded %+v", e)
+	}
+}
+
+func TestBudgetReleasesCallsThatWereNotBilled(t *testing.T) {
+	b, ledger := newBudget(&fakeClient{err: errors.New("wrong key")}, 1)
+	if _, _, err := b.Generate(t.Context(), "video", Request{}); err == nil || len(ledger.entries) != 0 {
+		t.Errorf("got %v, entries %v", err, ledger.entries)
 	}
 }
 

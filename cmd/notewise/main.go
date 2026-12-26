@@ -1,4 +1,4 @@
-// Command notewise turns a YouTube link into Markdown notes.
+// Command notewise turns a YouTube link or a video file into Markdown notes.
 package main
 
 import (
@@ -11,14 +11,14 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/config"
-	"github.com/Batu-Alp/Notewise/internal/llm"
 	"github.com/Batu-Alp/Notewise/internal/notes"
 	"github.com/Batu-Alp/Notewise/internal/pipeline"
-	"github.com/Batu-Alp/Notewise/internal/transcript"
-	"github.com/Batu-Alp/Notewise/internal/whisper"
+	"github.com/Batu-Alp/Notewise/internal/process"
+	"github.com/Batu-Alp/Notewise/internal/store"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
 )
 
@@ -30,20 +30,31 @@ type options struct {
 }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	opts, err := parseArgs(os.Args[1:], os.Stderr)
-	if errors.Is(err, flag.ErrHelp) {
-		return
+	if err := process.StopChildrenOnExit(); err != nil {
+		logProgress("Warning: %v", err)
 	}
-	if err == nil {
-		err = run(ctx, opts)
-	}
-	if err != nil {
+	if err := start(ctx, os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+}
+
+func start(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == "serve" {
+		configPath, err := parseServeArgs(args[1:], os.Stderr)
+		if err != nil {
+			return err
+		}
+		return serve(ctx, configPath)
+	}
+	opts, err := parseArgs(args, os.Stderr)
+	if err != nil {
+		return err
+	}
+	return run(ctx, opts)
 }
 
 // parseArgs accepts options before or after the link.
@@ -55,7 +66,8 @@ func parseArgs(args []string, output io.Writer) (options, error) {
 	flags.StringVar(&opts.language, "lang", "", "note language `code`, such as tr or en (default from the settings file)")
 	flags.StringVar(&opts.detail, "detail", "", "detail `level`: short, normal or detailed (default from the settings file)")
 	flags.Usage = func() {
-		fmt.Fprintln(output, "Usage: notewise [options] <YouTube link>")
+		fmt.Fprintln(output, "Usage: notewise [options] <YouTube link or video file>")
+		fmt.Fprintln(output, "       notewise serve [-config file]")
 		flags.PrintDefaults()
 	}
 
@@ -71,7 +83,7 @@ func parseArgs(args []string, output io.Writer) (options, error) {
 		args = flags.Args()[1:]
 	}
 	if len(links) != 1 {
-		return opts, errors.New("give exactly one YouTube link (use -h for help)")
+		return opts, errors.New("give exactly one YouTube link or video file (use -h for help)")
 	}
 	opts.link = links[0]
 	return opts, nil
@@ -82,100 +94,71 @@ func run(ctx context.Context, opts options) error {
 	if err != nil {
 		return err
 	}
-	id, err := youtube.ParseLink(opts.link)
+	req, err := newRequest(opts, cfg)
 	if err != nil {
 		return err
 	}
-	language, err := notes.ParseLanguage(cmp.Or(opts.language, cfg.Notes.Language))
+	a, err := openApp(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	detail, err := notes.ParseDetail(cmp.Or(opts.detail, cfg.Notes.Detail))
-	if err != nil {
-		return err
-	}
+	defer a.Close()
 	// Check the model settings first. Transcription can take a long time.
-	budget, err := newBudget(cfg)
-	if err != nil {
-		return err
+	if a.problem != nil {
+		return a.problem
 	}
 
 	started := time.Now()
-	yt := &youtube.Client{Path: cfg.YtDlp.Path, JSRuntime: cfg.YtDlp.JSRuntime}
-
-	meta, err := yt.Metadata(ctx, id)
+	logProgress("Writing %s notes in %q with %s", req.Detail, req.Language, cfg.LLM.Model)
+	note, err := a.pipeline.Process(ctx, req, printStage())
 	if err != nil {
 		return err
 	}
-	length := time.Duration(meta.Duration * float64(time.Second)).Round(time.Second)
-	logProgress("%s (%s, %s)", meta.Title, meta.Channel, length)
-
-	p := &pipeline.Pipeline{
-		Downloader: yt,
-		Transcriber: &whisper.Runner{
-			Python:      cfg.Whisper.Python,
-			Model:       cfg.Whisper.Model,
-			Device:      cfg.Whisper.Device,
-			ComputeType: cfg.Whisper.ComputeType,
-			CacheDir:    cfg.Whisper.CacheDir,
-		},
-		Transcripts: transcript.Store{Dir: filepath.Join(cfg.DataDir, "transcripts")},
-		TempDir:     filepath.Join(cfg.DataDir, "tmp"),
-		Log:         logProgress,
-	}
-	tr, err := p.Transcript(ctx, meta)
-	if err != nil {
-		return err
-	}
-	transcribed := time.Now()
-
-	logProgress("Writing %s notes in %q with %s", detail, language, cfg.LLM.Model)
-	n, call, err := notes.Write(ctx, budget, meta, tr, language, detail)
-	if call.InputTokens > 0 {
-		logProgress("Tokens: %d in, %d out. Estimated cost: $%.4f", call.InputTokens, call.OutputTokens, call.CostUSD)
-	}
-	if err != nil {
-		return err
-	}
-	if n.RemovedTimes > 0 {
-		logProgress("Removed %d timestamps that are not in the transcript", n.RemovedTimes)
-	}
-	path, err := notes.Save(filepath.Join(cfg.DataDir, "notes"), n, meta.Title, language, detail)
-	if err != nil {
-		return err
-	}
-	logProgress("Time: %s for the transcript, %s for the notes",
-		transcribed.Sub(started).Round(time.Second), time.Since(transcribed).Round(time.Second))
-	fmt.Println(path)
+	logProgress("Tokens: %d in, %d out. Estimated cost: $%.4f", note.InputTokens, note.OutputTokens, note.CostUSD)
+	logProgress("Time: %s", time.Since(started).Round(time.Second))
+	fmt.Println(note.Path)
 	return nil
 }
 
-func newBudget(cfg config.Config) (*llm.Budget, error) {
-	budget := &llm.Budget{
-		LimitUSD: cfg.LLM.MonthlyLimitUSD,
-		LogPath:  filepath.Join(cfg.DataDir, "usage.jsonl"),
-		Now:      time.Now,
+// newRequest accepts a YouTube link or the path of a video file.
+func newRequest(opts options, cfg config.Config) (pipeline.Request, error) {
+	var req pipeline.Request
+	var err error
+	if req.Language, err = notes.ParseLanguage(cmp.Or(opts.language, cfg.Notes.Language)); err != nil {
+		return req, err
 	}
-	switch cfg.LLM.Provider {
-	case "claude":
-		price, err := llm.ClaudePrice(cfg.LLM.Model)
-		if err != nil {
-			return nil, err
-		}
-		key, err := config.LoadAPIKey(".env")
-		if err != nil {
-			return nil, err
-		}
-		budget.Price = price
-		budget.Client = llm.NewClaude(key, cfg.LLM.Model, cfg.LLM.Effort)
-	case "ollama":
-		budget.Client = &llm.Ollama{
-			BaseURL: cfg.LLM.Ollama.URL, ModelName: cfg.LLM.Model, ContextTokens: cfg.LLM.Ollama.ContextTokens,
-		}
-	default:
-		return nil, fmt.Errorf("unknown llm.provider %q: use claude or ollama", cfg.LLM.Provider)
+	if req.Detail, err = notes.ParseDetail(cmp.Or(opts.detail, cfg.Notes.Detail)); err != nil {
+		return req, err
 	}
-	return budget, nil
+	if info, statErr := os.Stat(opts.link); statErr == nil && info.Mode().IsRegular() {
+		req.File, req.Name = opts.link, filepath.Base(opts.link)
+		req.VideoID, err = pipeline.FileID(opts.link)
+		return req, err
+	}
+	req.VideoID, err = youtube.ParseLink(opts.link)
+	return req, err
+}
+
+var stageText = map[store.Stage]string{
+	store.StageWaiting:      "Waiting for another Notewise run to finish",
+	store.StageMetadata:     "Reading the video's details",
+	store.StageSubtitles:    "Downloading subtitles",
+	store.StageAudio:        "Downloading audio",
+	store.StageLoadingModel: "Loading Whisper (the first load can take over 5 minutes)",
+	store.StageWriting:      "Writing the notes",
+}
+
+// printStage prints each stage once and every tenth percent of a transcription.
+func printStage() pipeline.Report {
+	next := 0
+	return func(stage store.Stage, percent *int) {
+		if percent == nil {
+			logProgress("%s", stageText[stage])
+		} else if *percent >= next {
+			logProgress("Transcribing: %d%%", *percent)
+			next = *percent/10*10 + 10
+		}
+	}
 }
 
 func logProgress(format string, args ...any) {
