@@ -74,6 +74,9 @@ export const api = {
   deleteNote: (id) => request('DELETE', `/notes/${id}`),
   exportNote,
   saveToObsidian: (id) => request('POST', `/notes/${id}/obsidian`),
+  listening: (id) => request('GET', `/notes/${id}/listening`),
+  startListening: (id) => request('POST', `/notes/${id}/listening`),
+  cancelListening: (id) => request('POST', `/notes/${id}/listening/cancel`),
 }
 
 /** Uploads a video. fetch() cannot report upload progress, XMLHttpRequest can. */

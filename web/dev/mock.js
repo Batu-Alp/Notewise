@@ -38,6 +38,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
   let notes = empty ? [] : sampleNotes()
   const jobs = empty ? [] : sampleJobs()
   const cancelling = new Set()
+  const spoken = new Map() // by note
   let step = 0
 
   const now = () => new Date().toISOString()
@@ -65,6 +66,30 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       created_at: now(), markdown: queueMarkdown,
     })
     end(job, 'done', { note_id: id })
+  }
+
+  /** Each request during the work moves it one step on. */
+  function listening(id, change) {
+    const note = find(notes, id)
+    const none = { status: 'none', error: '', script: '', audio_url: '' }
+    const now = spoken.get(note.id) ?? none
+    const working = ['queued', 'writing', 'speaking'].includes(now.status)
+    let next = now
+    if (change === 'cancel') {
+      if (!working) throw new HttpError(409, 'invalid_state', 'the status does not allow this')
+      next = { ...now, status: 'none' }
+    } else if (change === 'start') {
+      if (!working) next = { ...now, error: '', status: 'queued' }
+    } else if (now.status === 'queued') {
+      next = { ...now, status: now.script ? 'speaking' : 'writing' }
+    } else if (now.status === 'writing') {
+      if (notReady) next = { ...none, status: 'failed', error: settings.problem }
+      else next = { ...now, status: note.language === 'tr' ? 'speaking' : 'done', script: 'Bu video, kuyrukları anlatıyor.\n\nKuyruk, işleri sıraya koyar.' }
+    } else if (now.status === 'speaking') {
+      next = { ...now, status: 'done', audio_url: `/api/notes/${note.id}/listening/audio?v=${Date.now()}` }
+    }
+    spoken.set(note.id, next)
+    return next
   }
 
   function tick() {
@@ -149,7 +174,8 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
   }
 
   async function route(req, path) {
-    const [, name, id, action] = path.split('/')
+    const [, name, id, ...rest] = path.split('/')
+    const action = rest.join('/')
     switch (`${req.method} ${name}${id === undefined ? '' : id === 'file' ? '/file' : '/id'}${action ? `/${action}` : ''}`) {
       case 'GET settings': return [200, settings]
       case 'GET usage': {
@@ -178,6 +204,9 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       case 'GET notes': return [200, { notes: notes.map(publicNote) }]
       case 'GET notes/id': return [200, find(notes, id)]
       case 'POST notes/id/obsidian': return [200, { path: `C:\\vault\\${find(notes, id).title}.md` }]
+      case 'GET notes/id/listening': return [200, listening(id)]
+      case 'POST notes/id/listening': return [202, listening(id, 'start')]
+      case 'POST notes/id/listening/cancel': return [202, listening(id, 'cancel')]
       case 'DELETE notes/id': {
         const note = find(notes, id)
         notes = notes.filter((n) => n !== note)
@@ -206,6 +235,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       if (video) return sendPicture(res, video)
       const exported = /^\/api\/notes\/(\d+)\/export$/.exec(pathname)?.[1]
       if (exported && req.method === 'POST') return await sendExport(req, res, exported)
+      if (/^\/api\/notes\/\d+\/listening\/audio$/.test(pathname)) return sendAudio(res)
       if (pathname.startsWith('/api/')) return sendJSON(...await route(req, pathname.slice(4)))
       await sendFile(res, pathname)
     } catch (error) {
@@ -254,6 +284,27 @@ function sendPicture(res, id) {
   const hue = [...id].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0) % 360
   res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
   res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="hsl(${hue} 45% 45%)"/></svg>`)
+}
+
+// The real server sends an MP3. This is two seconds of a quiet tone as WAV.
+function sendAudio(res) {
+  const rate = 8000
+  const samples = Uint8Array.from({ length: rate * 2 }, (_, i) => 128 + 20 * Math.sin((i / rate) * 440 * 2 * Math.PI))
+  const head = Buffer.alloc(44)
+  head.write('RIFF', 0)
+  head.writeUInt32LE(36 + samples.length, 4)
+  head.write('WAVEfmt ', 8)
+  head.writeUInt32LE(16, 16)
+  head.writeUInt16LE(1, 20) // PCM
+  head.writeUInt16LE(1, 22) // mono
+  head.writeUInt32LE(rate, 24)
+  head.writeUInt32LE(rate, 28)
+  head.writeUInt16LE(1, 32)
+  head.writeUInt16LE(8, 34)
+  head.write('data', 36)
+  head.writeUInt32LE(samples.length, 40)
+  res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': 44 + samples.length })
+  res.end(Buffer.concat([head, samples]))
 }
 
 async function sendFile(res, pathname) {

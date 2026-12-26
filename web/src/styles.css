@@ -183,6 +183,15 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 .menu ul { position: absolute; z-index: 1; top: calc(100% + 0.25rem); left: 0; min-width: 100%; padding: 0.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
 .menu li button { width: 100%; justify-content: flex-start; color: var(--ink); white-space: nowrap; }
 .columns { display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 2.5rem; }
+.listen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin-bottom: 1rem; }
+.listen-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.listen-head > :first-child { flex: 1 1 14rem; }
+.listen h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; }
+.listen audio { display: block; width: 100%; }
+.listen details { color: var(--quiet); font-size: 0.9375rem; }
+.listen [role="alert"] button, .listen [role="alert"] details { margin-top: 0.75rem; }
+.script { max-height: 24rem; margin-top: 0.75rem; overflow-y: auto; color: var(--ink); line-height: 1.7; }
+.script p + p, .again { margin-top: 0.75rem; }
 .paper { padding: clamp(1.25rem, 4vw, 2.5rem); }
 .times-hint { margin-bottom: 1.5rem; }
 .outline-top { display: none; margin-bottom: 1rem; }
