@@ -9,6 +9,7 @@ Go is at `E:\tools\go\bin\go.exe`; it may not be on PATH.
 
 - Test: `go test ./...`
 - Vet: `go vet ./...`
+- Web: `npm test` and `npm run build` in `web/`. Build it before Go, which embeds `web/dist`. Set `npm_config_cache=E:/tools/npm-cache`.
 - Build: `go build -o bin/notewise.exe ./cmd/notewise`
 
 ## Rules
@@ -32,9 +33,9 @@ Go is at `E:\tools\go\bin\go.exe`; it may not be on PATH.
 
 ## Milestones
 
-1. CLI: link to transcript to Markdown notes (current)
+1. CLI: link to transcript to Markdown notes
 2. SQLite, background jobs, API
-3. Vue UI
+3. Vue UI (current)
 4. Export to Word, PDF and Obsidian
 5. Listening script and MP3
 6. README, tests, demo
