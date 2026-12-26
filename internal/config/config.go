@@ -18,6 +18,7 @@ type Config struct {
 	LLM     LLM     `json:"llm"`
 	YtDlp   YtDlp   `json:"yt_dlp"`
 	Whisper Whisper `json:"whisper"`
+	Export  Export  `json:"export"`
 }
 
 // Notes holds the defaults for the command-line options.
@@ -56,6 +57,11 @@ type Whisper struct {
 	CacheDir    string `json:"cache_dir"` // empty uses the Hugging Face default
 }
 
+// Export configures how notes are turned into other formats.
+type Export struct {
+	Pandoc string `json:"pandoc"`
+}
+
 // Default returns settings that find every tool on PATH.
 func Default() Config {
 	return Config{
@@ -68,6 +74,7 @@ func Default() Config {
 		},
 		YtDlp:   YtDlp{Path: "yt-dlp", JSRuntime: "node"},
 		Whisper: Whisper{Python: "python", Model: "medium", Device: "cuda", ComputeType: "int8"},
+		Export:  Export{Pandoc: "pandoc"},
 	}
 }
 

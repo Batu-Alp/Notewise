@@ -64,6 +64,8 @@ type Options struct {
 	// kept in ThumbnailDir. Without it, videos have no pictures.
 	FetchThumbnail func(ctx context.Context, videoID string) ([]byte, error)
 	ThumbnailDir   string
+
+	Export Exporter // nil means that notes cannot be exported
 }
 
 type server struct {
@@ -96,6 +98,7 @@ func New(o Options) http.Handler {
 		"GET /api/notes":                 s.listNotes,
 		"GET /api/notes/{id}":            s.getNote,
 		"DELETE /api/notes/{id}":         s.deleteNote,
+		"POST /api/notes/{id}/export":    s.exportNote,
 		"GET /api/usage":                 s.usage,
 	} {
 		s.api.Handle(pattern, s.handle(h))

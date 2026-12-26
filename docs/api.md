@@ -18,6 +18,7 @@ Every error has a 4xx or 5xx status and this body. `message` can be shown to the
 | 404 | `not_found` | No such job, note or path |
 | 405 | `method_not_allowed` | Wrong method for the path |
 | 409 | `duplicate` | The same video, language and detail level is already queued or running |
+| 409 | `export_unavailable` | A program or setting for this export is missing |
 | 409 | `invalid_state` | The job's status does not allow this, or an uploaded file is needed again |
 | 413 | `too_large` | The upload is over the size limit |
 | 415 | `unsupported_media_type` | Wrong `Content-Type` |
@@ -30,10 +31,10 @@ Every error has a 4xx or 5xx status and this body. `message` can be shown to the
 ```json
 {"language": "tr", "detail": "normal", "details": ["short", "normal", "detailed"],
  "provider": "claude", "model": "claude-haiku-5-5", "ready": false,
- "problem": "ANTHROPIC_API_KEY is empty in .env"}
+ "problem": "ANTHROPIC_API_KEY is empty in .env", "exports": ["docx"]}
 ```
 
-`language` and `detail` are the defaults. A language is a two- or three-letter code. When `ready` is false, jobs can be created but will fail with `problem`; it is `""` otherwise.
+`language` and `detail` are the defaults. A language is a two- or three-letter code. When `ready` is false, jobs can be created but will fail with `problem`; it is `""` otherwise. `exports` lists the formats whose programs were found.
 
 ## Jobs
 
@@ -80,6 +81,7 @@ Clients poll `GET /api/jobs` once a second while a job is queued or running.
 | `GET /api/notes` | 200 and `{"notes": [...]}`, newest first |
 | `GET /api/notes/{id}` | 200 and the note with one more field, `markdown` |
 | `DELETE /api/notes/{id}` | 204. The `.md` file stays on disk. |
+| `POST /api/notes/{id}/export` with `{"format": "docx"}` | 200 and the file, with its name in `Content-Disposition` |
 
 The Markdown is a model's output about untrusted text: render it without raw HTML and allow only `https` links.
 

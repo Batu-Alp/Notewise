@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Batu-Alp/Notewise/internal/export"
 	"github.com/Batu-Alp/Notewise/internal/notes"
 	"github.com/Batu-Alp/Notewise/internal/store"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
@@ -96,16 +97,18 @@ func newNoteJSON(n store.Note) noteJSON {
 
 func (s *server) settings(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, struct {
-		Language string         `json:"language"`
-		Detail   string         `json:"detail"`
-		Details  []notes.Detail `json:"details"`
-		Provider string         `json:"provider"`
-		Model    string         `json:"model"`
-		Ready    bool           `json:"ready"`
-		Problem  string         `json:"problem"`
+		Language string          `json:"language"`
+		Detail   string          `json:"detail"`
+		Details  []notes.Detail  `json:"details"`
+		Provider string          `json:"provider"`
+		Model    string          `json:"model"`
+		Ready    bool            `json:"ready"`
+		Problem  string          `json:"problem"`
+		Exports  []export.Format `json:"exports"`
 	}{
 		s.Settings.Language, s.Settings.Detail, []notes.Detail{notes.Short, notes.Normal, notes.Detailed},
 		s.Settings.Provider, s.Settings.Model, s.Settings.Ready, s.Settings.Problem,
+		s.exportFormats(),
 	})
 	return nil
 }

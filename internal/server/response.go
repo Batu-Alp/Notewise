@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/Batu-Alp/Notewise/internal/export"
 	"github.com/Batu-Alp/Notewise/internal/jobs"
 	"github.com/Batu-Alp/Notewise/internal/store"
 )
@@ -53,6 +54,8 @@ func asAPIError(err error) (*apiError, bool) {
 		return &apiError{http.StatusConflict, "invalid_state", store.ErrState.Error()}, true
 	case errors.Is(err, jobs.ErrUploadMissing):
 		return &apiError{http.StatusConflict, "invalid_state", jobs.ErrUploadMissing.Error()}, true
+	case errors.Is(err, export.ErrUnavailable):
+		return &apiError{http.StatusConflict, "export_unavailable", err.Error()}, true
 	}
 	return nil, false
 }
