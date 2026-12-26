@@ -14,8 +14,16 @@ import (
 )
 
 func TestParseServeArgs(t *testing.T) {
-	if path, err := parseServeArgs([]string{"-config", "a.json"}, io.Discard); err != nil || path != "a.json" {
-		t.Errorf("got %q, %v", path, err)
+	for _, test := range []struct {
+		args []string
+		want serveOptions
+	}{
+		{nil, serveOptions{"config.json", true}},
+		{[]string{"-config", "a.json", "-open=false"}, serveOptions{"a.json", false}},
+	} {
+		if got, err := parseServeArgs(test.args, io.Discard); err != nil || got != test.want {
+			t.Errorf("parseServeArgs(%q) = %+v, %v", test.args, got, err)
+		}
 	}
 	if _, err := parseServeArgs([]string{"link"}, io.Discard); err == nil {
 		t.Error("expected an error for an extra argument")
@@ -34,9 +42,10 @@ func TestServeUntilCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- serveOn(ctx, cfg, listener) }()
+	started := make(chan string, 1)
+	go func() { done <- serveOn(ctx, cfg, listener, func(url string) { started <- url }) }()
 
-	res, err := http.Get("http://" + listener.Addr().String() + "/api/settings")
+	res, err := http.Get(<-started + "/api/settings")
 	if err != nil {
 		t.Fatal(err)
 	}

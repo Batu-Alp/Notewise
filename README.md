@@ -2,7 +2,7 @@
 
 Turns a YouTube link or a local video file into Markdown notes with clickable timestamps, in the language and detail level you choose. Runs on your own computer.
 
-Work in progress: the command line and the local HTTP API work. A browser interface and export come next.
+Work in progress: the browser interface and the command line work. Export comes next.
 
 ## How it works
 
@@ -16,8 +16,8 @@ Notes contain only what is said. Code that is shown on the screen but not read o
 
 ## Requirements
 
-- Go 1.27
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [Node.js](https://nodejs.org), which yt-dlp needs for YouTube
+- Go 1.27 and [Node.js](https://nodejs.org) 22 or newer to build
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp), which also needs Node.js for YouTube
 - Python with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), an NVIDIA GPU, and the `medium` model already downloaded
 - An Anthropic API key, or [Ollama](https://ollama.com)
 
@@ -25,11 +25,29 @@ Notes contain only what is said. Code that is shown on the screen but not read o
 
 1. Copy `.env.example` to `.env` and add your API key.
 2. Copy `config.example.json` to `config.json` and set the paths of your tools.
-3. Build: `go build -o bin/notewise.exe ./cmd/notewise`
+3. Build the web interface, then the program that contains it:
+
+```
+npm --prefix web ci
+npm --prefix web run build
+go build -o bin/notewise.exe ./cmd/notewise
+```
 
 ## Use
 
 Run it from the project folder:
+
+```
+bin\notewise.exe serve
+```
+
+This opens the interface in your browser. Paste a link or choose a video file, then pick the language and detail level. Only your own computer can reach the server. Stop it with Ctrl+C.
+
+Jobs run one at a time in the background. A job that was running when the server stopped is marked as interrupted and can be retried.
+
+`-open=false` does not open the browser, and `port` in `config.json` changes the port (default 8765). The interface uses the HTTP API in [docs/api.md](docs/api.md).
+
+### Command line
 
 ```
 bin\notewise.exe -lang tr -detail normal "https://www.youtube.com/watch?v=..."
@@ -38,14 +56,6 @@ bin\notewise.exe -lang tr -detail normal "https://www.youtube.com/watch?v=..."
 Instead of a link you can give the path of a video file. It is transcribed on your computer, and its notes show times without links.
 
 `-detail` is `short`, `normal` or `detailed`. The path of the finished notes is printed at the end.
-
-### Server
-
-```
-bin\notewise.exe serve
-```
-
-This starts the HTTP API on `http://127.0.0.1:8765`, which only your own computer can reach. Jobs run one at a time in the background. A job that was running when the server stopped is marked as interrupted and can be retried. The API is described in [docs/api.md](docs/api.md), and `port` in `config.json` changes the port.
 
 ## Data
 
