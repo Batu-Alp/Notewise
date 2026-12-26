@@ -58,6 +58,7 @@ func New(cfg config.Export, tempDir string) *Exporter {
 	for _, dir := range leftovers {
 		_ = os.RemoveAll(dir)
 	}
+	removeOldProfiles()
 	return &Exporter{pandoc: find(cfg.Pandoc), edge: findEdge(cfg.Edge), tempDir: tempDir, obsidianDir: obsidianDir, busy: make(chan struct{}, 1)}
 }
 
