@@ -190,7 +190,7 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 .listen audio { display: block; width: 100%; }
 .listen details { color: var(--quiet); font-size: 0.9375rem; }
 .listen [role="alert"] button, .listen [role="alert"] details { margin-top: 0.75rem; }
-.script { max-height: 24rem; margin-top: 0.75rem; overflow-y: auto; color: var(--ink); line-height: 1.7; }
+.script { max-height: 24rem; padding-right: 0.75rem; margin-top: 0.75rem; overflow-y: auto; color: var(--ink); line-height: 1.7; }
 .script p + p, .again { margin-top: 0.75rem; }
 .paper { padding: clamp(1.25rem, 4vw, 2.5rem); }
 .times-hint { margin-bottom: 1.5rem; }
