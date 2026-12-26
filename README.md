@@ -105,7 +105,7 @@ Instead of a link you can give the path of a video file. It is transcribed on yo
 ## Safety
 
 - The server listens on `127.0.0.1` only, checks the `Host` header and refuses writes from other websites.
-- The API key is only read from `.env` or the environment. It is never logged or sent to the browser.
+- The API key is only read from `.env`. It is never logged, sent to the browser or passed to other programs.
 - `yt-dlp` runs without cookies, an account or your own configuration of it.
 - Links are passed to programs as separate arguments, never through a shell.
 - Notes are text from a model about an unknown video, so their HTML is shown as text and only `https` links work.
