@@ -1,7 +1,8 @@
 import { computed, reactive } from 'vue'
 import { api, uploadVideo } from './lib/api.js'
-import { isActive, takeEnded } from './lib/jobs.js'
+import { endKey, isActive, openProblems, takeEnded } from './lib/jobs.js'
 import { createPoller } from './lib/polling.js'
+import { load, save } from './lib/prefs.js'
 
 export const state = reactive({
   settings: null,
@@ -13,7 +14,10 @@ export const state = reactive({
   finished: [], // jobs that ended while the page was open
   upload: null, // {name, loaded, total}
   uploadError: null,
+  dismissed: load('dismissed') ?? [], // problems that the user has closed
 })
+
+export const problems = computed(() => openProblems(state.jobs ?? [], state.dismissed))
 
 export const hasActiveJob = computed(() => state.jobs?.some(isActive) ?? false)
 
@@ -156,4 +160,9 @@ export const getNote = (id) => checked(api.note(id))
 
 export function dismissFinished(id) {
   state.finished = state.finished.filter((job) => job.id !== id)
+}
+
+export function dismissProblem(job) {
+  state.dismissed = [...state.dismissed, endKey(job)].slice(-100)
+  save('dismissed', state.dismissed)
 }

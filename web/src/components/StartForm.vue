@@ -1,45 +1,24 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
-import { detailName, errorText, lang, t } from '../i18n.js'
-import { fileSize, languageName } from '../lib/format.js'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { errorText, lang, t } from '../i18n.js'
 import { hasFiles } from '../lib/drop.js'
-import { initialChoice, isLanguageCode, load, save } from '../lib/prefs.js'
-import { translate } from '../messages.js'
+import { fileSize } from '../lib/format.js'
+import { defaults } from '../settings.js'
 import { createFileJob, createJob, state } from '../state.js'
+import AppIcon from './AppIcon.vue'
+import NoteOptions from './NoteOptions.vue'
 
-const COMMON = ['tr', 'en']
+const props = defineProps({ active: { type: Boolean, required: true } })
 
 const url = ref('')
 const file = ref(null)
-const choice = reactive({ language: 'tr', detail: 'normal' })
-const otherLanguage = ref(false)
+const options = reactive({ ...defaults })
 const submitting = ref(false)
 const problem = ref('')
 const dragging = ref(false)
 const fileInput = ref(null)
 
-const details = computed(() => state.settings?.details ?? ['short', 'normal', 'detailed'])
-const code = computed(() => choice.language.trim().toLowerCase())
-const codeName = computed(() => {
-  const name = isLanguageCode(code.value) ? languageName(code.value, lang.value) : ''
-  return name === code.value ? '' : name
-})
-
-// Only the first settings count: a later reload must not undo a choice.
-const stop = watch(() => state.settings, (settings) => {
-  if (!settings) return
-  Object.assign(choice, initialChoice(load('choice'), settings))
-  otherLanguage.value = !COMMON.includes(choice.language)
-  queueMicrotask(() => stop())
-}, { immediate: true })
-
-const selected = computed({
-  get: () => (otherLanguage.value ? 'other' : choice.language),
-  set(value) {
-    otherLanguage.value = value === 'other'
-    choice.language = otherLanguage.value ? '' : value
-  },
-})
+watch(defaults, (value) => Object.assign(options, value))
 
 function takeFile(files) {
   if (!files?.length) return
@@ -52,34 +31,39 @@ function onPick(event) {
   event.target.value = '' // so that the same file can be chosen again
 }
 
-// Links and text can still be dropped into the link field.
+// A file can be dropped anywhere on the page. Without preventDefault the
+// browser would leave Notewise and open it.
 function onDragOver(event) {
   if (!hasFiles(event)) return
   event.preventDefault()
-  dragging.value = true
+  dragging.value = props.active
 }
 
 function onDrop(event) {
   if (!hasFiles(event)) return
   event.preventDefault()
   dragging.value = false
-  takeFile(event.dataTransfer.files)
+  if (props.active) takeFile(event.dataTransfer.files)
 }
 
 function onDragLeave(event) {
-  if (!event.currentTarget.contains(event.relatedTarget)) dragging.value = false
+  if (event.relatedTarget === null) dragging.value = false // left the window
 }
+
+const listeners = { dragover: onDragOver, drop: onDrop, dragleave: onDragLeave }
+onMounted(() => {
+  for (const [name, listener] of Object.entries(listeners)) window.addEventListener(name, listener)
+})
+onUnmounted(() => {
+  for (const [name, listener] of Object.entries(listeners)) window.removeEventListener(name, listener)
+})
 
 async function submit() {
   problem.value = ''
   if (!file.value && !url.value.trim()) problem.value = t('start.empty')
-  else if (!isLanguageCode(code.value)) problem.value = t('start.badCode')
   else if (file.value && state.upload) problem.value = t('start.uploadBusy')
   if (problem.value) return
-
-  const options = { language: code.value, detail: choice.detail }
-  save('choice', options)
-  if (file.value) return submitFile(options)
+  if (file.value) return submitFile()
 
   submitting.value = true
   try {
@@ -92,8 +76,8 @@ async function submit() {
   }
 }
 
-// The upload has its own row under Jobs, so the form is free for the next video.
-async function submitFile(options) {
+// The upload is shown below, so the form is free for the next video.
+async function submitFile() {
   const sent = file.value
   file.value = null
   try {
@@ -106,79 +90,57 @@ async function submitFile(options) {
 </script>
 
 <template>
-  <form
-    class="start"
-    :class="{ dragging }"
-    novalidate
-    @submit.prevent="submit"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
-    <h1>{{ t('start.title') }}</h1>
+  <section class="start" aria-labelledby="start-title">
+    <h1 id="start-title">{{ t('start.title') }}</h1>
+    <p class="intro">{{ t('start.intro') }}</p>
 
     <div v-if="state.settings && !state.settings.ready" class="notice warning">
-      <strong>{{ t('start.notReady') }}</strong>
-      <p lang="en"><code>{{ state.settings.problem }}</code></p>
-      <p>{{ t('start.notReadyHint') }}</p>
-    </div>
-
-    <div v-if="file" class="field">
-      <span class="label">{{ t('start.file') }}</span>
-      <div class="chosen">
-        <span class="name">{{ file.name }}</span>
-        <span class="quiet">{{ fileSize(file.size, lang) }}</span>
-        <button type="button" @click="file = null">{{ t('start.removeFile') }}</button>
+      <div>
+        <strong>{{ t('start.notReady') }}</strong>
+        <p>{{ t('start.notReadyHint') }}</p>
+        <details>
+          <summary>{{ t('problem.technical') }}</summary>
+          <code lang="en">{{ state.settings.problem }}</code>
+        </details>
       </div>
     </div>
-    <div v-else class="field">
-      <label for="url">{{ t('start.link') }}</label>
-      <input
-        id="url"
-        v-model="url"
-        type="url"
-        autocomplete="off"
-        spellcheck="false"
-        :placeholder="t('start.linkPlaceholder')"
-        :aria-describedby="problem ? 'start-problem' : undefined"
-      >
-      <p class="alternative">
-        {{ t('start.or') }}
-        <button type="button" @click="fileInput.click()">{{ t('start.chooseFile') }}</button>
-        <span class="quiet">{{ t(dragging ? 'start.dropNow' : 'start.drop') }}</span>
-      </p>
-    </div>
-    <input ref="fileInput" type="file" accept="video/*,.mkv" hidden @change="onPick">
 
-    <div class="options">
-      <div class="field">
-        <label for="language">{{ t('start.language') }}</label>
-        <select id="language" v-model="selected">
-          <option v-for="c in COMMON" :key="c" :value="c">{{ languageName(c, lang) }}</option>
-          <option value="other">{{ t('start.otherLanguage') }}</option>
-        </select>
-        <div v-if="otherLanguage" class="code">
-          <label for="code">{{ t('start.code') }}</label>
-          <input
-            id="code" v-model="choice.language" maxlength="3" autocomplete="off"
-            autocapitalize="none" spellcheck="false" aria-describedby="code-hint"
-          >
-          <p id="code-hint" class="quiet">{{ codeName || t('start.codeHint') }}</p>
+    <form class="card" novalidate @submit.prevent="submit">
+      <div class="source">
+        <div v-if="file" class="chosen">
+          <AppIcon name="file" />
+          <span class="name">{{ file.name }}</span>
+          <span class="quiet">{{ fileSize(file.size, lang) }}</span>
+          <button class="plain" type="button" @click="file = null">{{ t('start.removeFile') }}</button>
         </div>
+        <template v-else>
+          <label class="visually-hidden" for="url">{{ t('start.link') }}</label>
+          <input
+            id="url"
+            v-model="url"
+            type="url"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="t('start.linkPlaceholder')"
+            :aria-invalid="problem !== ''"
+            :aria-describedby="problem ? 'start-problem' : undefined"
+          >
+        </template>
+        <button class="primary" type="submit" :disabled="submitting || state.settings?.ready === false">
+          {{ t(submitting ? 'start.submitting' : 'start.submit') }}
+        </button>
       </div>
+      <p v-if="problem" id="start-problem" class="problem" role="alert">{{ problem }}</p>
+      <p v-if="!file" class="alternative">
+        <button class="plain" type="button" @click="fileInput.click()">
+          <AppIcon name="video" /> {{ t('start.chooseFile') }}
+        </button>
+        <span class="quiet">{{ t('start.orDrop') }}</span>
+      </p>
+      <input ref="fileInput" type="file" accept="video/*,audio/*,.mkv" hidden @change="onPick">
+      <NoteOptions :model-value="options" />
+    </form>
 
-      <fieldset class="field">
-        <legend>{{ t('start.detail') }}</legend>
-        <label v-for="d in details" :key="d" class="radio">
-          <input v-model="choice.detail" type="radio" name="detail" :value="d">
-          <span>{{ detailName(d) }} <span class="quiet">{{ translate(lang, `detail.${d}.hint`) }}</span></span>
-        </label>
-      </fieldset>
-    </div>
-
-    <p v-if="problem" id="start-problem" class="problem" role="alert">{{ problem }}</p>
-    <button class="primary" type="submit" :disabled="submitting">
-      {{ t(submitting ? 'start.submitting' : 'start.submit') }}
-    </button>
-  </form>
+    <div v-if="dragging" class="drop-target">{{ t('start.dropNow') }}</div>
+  </section>
 </template>

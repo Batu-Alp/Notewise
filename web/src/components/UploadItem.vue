@@ -9,17 +9,15 @@ const sent = computed(() => props.upload.loaded >= props.upload.total)
 </script>
 
 <template>
-  <li class="job">
-    <p class="name">{{ upload.name }}</p>
-    <p class="state">
-      <mark>{{ t(sent ? 'upload.checking' : 'upload.sending') }}</mark>
-      <span v-if="!sent" class="quiet">
-        {{ t('upload.amount', { loaded: fileSize(upload.loaded, lang), total: fileSize(upload.total, lang) }) }}
-      </span>
-    </p>
-    <progress v-if="!sent" :value="upload.loaded" :max="upload.total" :aria-label="t('upload.progress')"></progress>
-    <div class="actions">
-      <button type="button" @click="cancelUpload">{{ t('jobs.cancel') }}</button>
+  <li class="card job">
+    <div class="job-head">
+      <p class="name">{{ upload.name }}</p>
+      <button type="button" @click="cancelUpload">{{ t('work.cancel') }}</button>
     </div>
+    <progress :value="sent ? undefined : upload.loaded" :max="upload.total" :aria-label="t('work.progress')"></progress>
+    <p class="quiet">
+      {{ t(sent ? 'upload.checking' : 'upload.sending') }}
+      <template v-if="!sent">({{ t('upload.amount', { loaded: fileSize(upload.loaded, lang), total: fileSize(upload.total, lang) }) }})</template>
+    </p>
   </li>
 </template>

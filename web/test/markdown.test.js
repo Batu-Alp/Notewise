@@ -53,3 +53,14 @@ test('the outline splits titles and times', () => {
   ])
   assert.match(out, /<h2 id="s2" tabindex="-1">/)
 })
+
+test('the title and the source are left to the page', () => {
+  const note = '# Title\n\n**Kaynak:** [Channel](https://www.youtube.com/watch?v=a) (1:00)\n\n## Özet\n\nText'
+  const { html: body, full } = renderNote(note)
+  assert.match(body, /^<h2 id="s1"/)
+  assert.doesNotMatch(body, /Title|Kaynak/)
+  assert.match(full, /<h1>Title<\/h1>[^]*Kaynak[^]*Text/)
+  // Nothing is lost when a note looks different.
+  assert.match(html('# Only a title\n\nText'), /Only a title[^]*Text/)
+  assert.match(html('Text\n\n## Section'), /Text/)
+})

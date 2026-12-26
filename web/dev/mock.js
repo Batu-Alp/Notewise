@@ -192,6 +192,8 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       if (req.method !== 'GET' && origin && !hosts.includes(origin.replace('http://', ''))) {
         throw new HttpError(403, 'forbidden', 'request from another origin')
       }
+      const video = /^\/api\/videos\/([\w-]{11})\/thumbnail$/.exec(pathname)?.[1]
+      if (video) return sendPicture(res, video)
       if (pathname.startsWith('/api/')) return sendJSON(...await route(req, pathname.slice(4)))
       await sendFile(res, pathname)
     } catch (error) {
@@ -232,6 +234,14 @@ async function read(req, limit, slow = false) {
   }
   if (size > limit) throw new HttpError(413, 'too_large', 'the file is too large')
   return Buffer.concat(chunks)
+}
+
+// The real server sends a JPEG. One sample has no picture.
+function sendPicture(res, id) {
+  if (id === 'mockUnsafe1') throw new HttpError(404, 'not_found', 'the picture is not available')
+  const hue = [...id].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0) % 360
+  res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
+  res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="hsl(${hue} 45% 45%)"/></svg>`)
 }
 
 async function sendFile(res, pathname) {
