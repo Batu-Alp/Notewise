@@ -29,6 +29,7 @@ type Store interface {
 	Notes(ctx context.Context) ([]store.Note, error)
 	Note(ctx context.Context, id int64) (store.Note, error)
 	DeleteNote(ctx context.Context, id int64) error
+	Video(ctx context.Context, id string) (store.Video, error)
 	Usage(ctx context.Context, now time.Time) (store.UsageSummary, error)
 }
 
@@ -58,6 +59,11 @@ type Options struct {
 	Logger         *slog.Logger     // nil means slog.Default()
 	Now            func() time.Time // nil means time.Now
 	Web            http.Handler     // everything outside /api/; may be nil
+
+	// FetchThumbnail downloads the picture of a YouTube video, which is then
+	// kept in ThumbnailDir. Without it, videos have no pictures.
+	FetchThumbnail func(ctx context.Context, videoID string) ([]byte, error)
+	ThumbnailDir   string
 }
 
 type server struct {
@@ -79,17 +85,18 @@ func New(o Options) http.Handler {
 	s := &server{Options: o, api: http.NewServeMux()}
 
 	for pattern, h := range map[string]handlerFunc{
-		"GET /api/settings":          s.settings,
-		"GET /api/jobs":              s.listJobs,
-		"POST /api/jobs":             s.createJob,
-		"POST /api/jobs/file":        s.uploadJob,
-		"GET /api/jobs/{id}":         s.getJob,
-		"POST /api/jobs/{id}/cancel": s.cancelJob,
-		"POST /api/jobs/{id}/retry":  s.retryJob,
-		"GET /api/notes":             s.listNotes,
-		"GET /api/notes/{id}":        s.getNote,
-		"DELETE /api/notes/{id}":     s.deleteNote,
-		"GET /api/usage":             s.usage,
+		"GET /api/settings":              s.settings,
+		"GET /api/videos/{id}/thumbnail": s.thumbnail,
+		"GET /api/jobs":                  s.listJobs,
+		"POST /api/jobs":                 s.createJob,
+		"POST /api/jobs/file":            s.uploadJob,
+		"GET /api/jobs/{id}":             s.getJob,
+		"POST /api/jobs/{id}/cancel":     s.cancelJob,
+		"POST /api/jobs/{id}/retry":      s.retryJob,
+		"GET /api/notes":                 s.listNotes,
+		"GET /api/notes/{id}":            s.getNote,
+		"DELETE /api/notes/{id}":         s.deleteNote,
+		"GET /api/usage":                 s.usage,
 	} {
 		s.api.Handle(pattern, s.handle(h))
 	}
@@ -115,6 +122,8 @@ func (s *server) protect(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
+		// Another website must not find out which videos have a picture here.
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		if isAPI(r) {
 			h.Set("Cache-Control", "no-store")

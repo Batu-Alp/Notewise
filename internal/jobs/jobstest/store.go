@@ -263,6 +263,20 @@ func (s *Store) Note(ctx context.Context, id int64) (store.Note, error) {
 	return store.Note{}, store.ErrNotFound
 }
 
+// Video finds the videos of the added notes.
+func (s *Store) Video(ctx context.Context, id string) (store.Video, error) {
+	if err := s.lock(ctx, "Video"); err != nil {
+		return store.Video{}, err
+	}
+	defer s.mu.Unlock()
+	for _, n := range s.notes {
+		if n.Video.ID == id {
+			return n.Video, nil
+		}
+	}
+	return store.Video{}, store.ErrNotFound
+}
+
 func (s *Store) DeleteNote(ctx context.Context, id int64) error {
 	if err := s.lock(ctx, "DeleteNote"); err != nil {
 		return err

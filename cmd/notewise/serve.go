@@ -20,6 +20,7 @@ import (
 	"github.com/Batu-Alp/Notewise/internal/process"
 	"github.com/Batu-Alp/Notewise/internal/server"
 	"github.com/Batu-Alp/Notewise/internal/store"
+	"github.com/Batu-Alp/Notewise/internal/youtube"
 	webui "github.com/Batu-Alp/Notewise/web"
 )
 
@@ -88,6 +89,7 @@ func serveOn(ctx context.Context, cfg config.Config, listener net.Listener, star
 	web := &http.Server{
 		Handler: server.New(server.Options{
 			Jobs: manager, Store: a.Store, Settings: settings, UploadDir: uploads, Web: webui.Handler(),
+			FetchThumbnail: youtube.Thumbnail, ThumbnailDir: filepath.Join(cfg.DataDir, "thumbnails"),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
