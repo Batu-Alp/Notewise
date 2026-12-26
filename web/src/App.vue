@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppHeader from './components/AppHeader.vue'
 import DeleteDialog from './components/DeleteDialog.vue'
 import FinishedNotices from './components/FinishedNotices.vue'
@@ -8,6 +8,7 @@ import NoteList from './components/NoteList.vue'
 import NoteView from './components/NoteView.vue'
 import StartForm from './components/StartForm.vue'
 import { errorText, t } from './i18n.js'
+import { hasFiles } from './lib/drop.js'
 import { stateKey } from './lib/jobs.js'
 import { parseHash } from './lib/route.js'
 import { state } from './state.js'
@@ -20,12 +21,18 @@ const onHashChange = () => {
 const main = ref(null)
 const noteToDelete = ref(null)
 
-function onDeleted(id) {
+async function onDeleted(id) {
   if (route.value.noteId === id) location.hash = '#/'
+  // The button that opened the dialog is gone with its note. Until the dialog
+  // has closed, the page behind it cannot take the focus.
+  await nextTick()
+  main.value.focus({ preventScroll: true })
 }
 
 // A file dropped beside the form would otherwise replace the page.
-const ignoreDrop = (event) => event.preventDefault()
+const ignoreDrop = (event) => {
+  if (hasFiles(event)) event.preventDefault()
+}
 
 onMounted(() => {
   window.addEventListener('hashchange', onHashChange)
@@ -64,6 +71,10 @@ const announcement = computed(() => {
             <strong>{{ t('offline.title') }}</strong> {{ t('offline.text') }}
           </template>
           <template v-else>{{ errorText(state.connectionError) }}</template>
+        </p>
+        <!-- The form shows this error itself, but it is hidden behind a note. -->
+        <p v-if="state.uploadError && route.noteId !== null" class="notice">
+          {{ errorText(state.uploadError) }} <a href="#/">{{ t('app.new') }}</a>
         </p>
         <FinishedNotices :open-note="route.noteId" />
       </div>

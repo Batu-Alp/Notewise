@@ -12,6 +12,7 @@ export const state = reactive({
   connectionError: null, // why the last poll failed
   finished: [], // jobs that ended while the page was open
   upload: null, // {name, loaded, total}
+  uploadError: null,
 })
 
 export const hasActiveJob = computed(() => state.jobs?.some(isActive) ?? false)
@@ -74,11 +75,15 @@ export function loadRest() {
 export function start() {
   poller.now()
   loadRest()
-  document.addEventListener('visibilitychange', () => {
+  // Nothing polls while no job is active. Coming back to the page is when a
+  // restarted server or a corrected .env has to show.
+  const refresh = () => {
     if (document.hidden) return
     poller.now()
     loadRest()
-  })
+  }
+  document.addEventListener('visibilitychange', refresh)
+  window.addEventListener('focus', refresh)
   window.addEventListener('beforeunload', (event) => {
     if (state.upload) event.preventDefault()
   })
@@ -119,6 +124,7 @@ export async function retryJob(id) {
 }
 
 export async function createFileJob({ file, language, detail }) {
+  state.uploadError = null
   state.upload = { name: file.name, loaded: 0, total: file.size }
   const upload = uploadVideo({ file, language, detail }, (loaded, total) => {
     Object.assign(state.upload, { loaded, total })
@@ -126,6 +132,9 @@ export async function createFileJob({ file, language, detail }) {
   abortUpload = upload.abort
   try {
     putJob(await checked(upload.done))
+  } catch (error) {
+    if (error.code !== 'aborted') state.uploadError = error
+    throw error
   } finally {
     state.upload = null
     abortUpload = null

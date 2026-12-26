@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { detailName, errorText, lang, t } from '../i18n.js'
 import { fileSize, languageName } from '../lib/format.js'
+import { hasFiles } from '../lib/drop.js'
 import { initialChoice, isLanguageCode, load, save } from '../lib/prefs.js'
 import { translate } from '../messages.js'
 import { createFileJob, createJob, state } from '../state.js'
@@ -51,7 +52,16 @@ function onPick(event) {
   event.target.value = '' // so that the same file can be chosen again
 }
 
+// Links and text can still be dropped into the link field.
+function onDragOver(event) {
+  if (!hasFiles(event)) return
+  event.preventDefault()
+  dragging.value = true
+}
+
 function onDrop(event) {
+  if (!hasFiles(event)) return
+  event.preventDefault()
   dragging.value = false
   takeFile(event.dataTransfer.files)
 }
@@ -101,9 +111,9 @@ async function submitFile(options) {
     :class="{ dragging }"
     novalidate
     @submit.prevent="submit"
-    @dragover.prevent="dragging = true"
+    @dragover="onDragOver"
     @dragleave="onDragLeave"
-    @drop.prevent="onDrop"
+    @drop="onDrop"
   >
     <h1>{{ t('start.title') }}</h1>
 

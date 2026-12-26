@@ -25,6 +25,9 @@ const spending = computed(() => {
   <header class="bar">
     <a class="wordmark" href="#/">Notewise</a>
     <a class="new" href="#/">{{ t('app.new') }}</a>
+    <a v-if="state.upload" class="running" href="#/">
+      <mark>{{ t('upload.sending') }} {{ percent((100 * state.upload.loaded) / (state.upload.total || 1), lang) }}</mark>
+    </a>
     <a v-if="running" class="running" href="#/">
       <mark>{{ progress }}</mark>
     </a>
