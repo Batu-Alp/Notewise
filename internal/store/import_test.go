@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -31,6 +32,13 @@ func writeFile(t *testing.T, text string, path ...string) string {
 	return name
 }
 
+func writeTranscript(t *testing.T, dir string, tr *transcript.Transcript) {
+	t.Helper()
+	data, err := json.Marshal(tr)
+	must(t, err)
+	writeFile(t, string(data), dir, "transcripts", tr.VideoID+"-1a.json")
+}
+
 func importAll(t *testing.T, s *Store, dir string) {
 	t.Helper()
 	skipped, err := s.Import(t.Context(), dir)
@@ -52,7 +60,7 @@ func TestImport(t *testing.T) {
 
 	old := &transcript.Transcript{VideoID: "yw85ehdVWYg", Language: "tr", Source: transcript.Whisper,
 		Segments: []transcript.Segment{{Start: 1, End: 2, Text: "ölçeklemek"}}}
-	must(t, transcript.Store{Dir: filepath.Join(dir, "transcripts")}.Save(old))
+	writeTranscript(t, dir, old)
 	writeFile(t, "{", dir, "transcripts", "x.json.tmp")
 	writeFile(t, usageA+usageB, dir, "usage.jsonl")
 	text := noteText("Altyapıyı [ölçeklemek]", "Kanal [resmi] (TR)", "yw85ehdVWYg", "1:08:42")
@@ -99,7 +107,7 @@ func TestImportKeepsBetterData(t *testing.T) {
 
 	old := *saved
 	old.Segments = []transcript.Segment{{Text: "old"}}
-	must(t, transcript.Store{Dir: filepath.Join(dir, "transcripts")}.Save(&old))
+	writeTranscript(t, dir, &old)
 	writeFile(t, noteText("Eski", "Kanal", known.ID, "8:42"), dir, "notes", "notes-eski.tr.normal.2.md")
 	importAll(t, s, dir)
 
