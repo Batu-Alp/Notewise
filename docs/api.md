@@ -31,10 +31,10 @@ Every error has a 4xx or 5xx status and this body. `message` can be shown to the
 ```json
 {"language": "tr", "detail": "normal", "details": ["short", "normal", "detailed"],
  "provider": "claude", "model": "claude-haiku-5-5", "ready": false,
- "problem": "ANTHROPIC_API_KEY is empty in .env", "exports": ["docx", "pdf"]}
+ "problem": "ANTHROPIC_API_KEY is empty in .env", "exports": ["docx", "pdf", "obsidian"]}
 ```
 
-`language` and `detail` are the defaults. A language is a two- or three-letter code. When `ready` is false, jobs can be created but will fail with `problem`; it is `""` otherwise. `exports` lists the formats whose programs were found.
+`language` and `detail` are the defaults. A language is a two- or three-letter code. When `ready` is false, jobs can be created but will fail with `problem`; it is `""` otherwise. `exports` lists what works here: `docx` and `pdf` need their programs, `obsidian` needs a folder in the settings file.
 
 ## Jobs
 
@@ -82,6 +82,7 @@ Clients poll `GET /api/jobs` once a second while a job is queued or running.
 | `GET /api/notes/{id}` | 200 and the note with one more field, `markdown` |
 | `DELETE /api/notes/{id}` | 204. The `.md` file stays on disk. |
 | `POST /api/notes/{id}/export` with `{"format": "docx"}` or `"pdf"` | 200 and the file, with its name in `Content-Disposition` |
+| `POST /api/notes/{id}/obsidian` | 200 and `{"path": "..."}`. Existing files are never changed: a note that is already there is not saved again, a different one gets a number. |
 
 The Markdown is a model's output about untrusted text: render it without raw HTML and allow only `https` links.
 
