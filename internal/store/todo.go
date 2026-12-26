@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/llm"
-	"github.com/Batu-Alp/Notewise/internal/transcript"
 )
 
 var errTODO = errors.New("not implemented")
@@ -18,30 +17,6 @@ var errTODO = errors.New("not implemented")
 func (s *Store) Import(ctx context.Context, dataDir string) (skipped []error, err error) {
 	return nil, errTODO
 }
-
-// UpsertVideo saves the details of a video.
-func (s *Store) UpsertVideo(ctx context.Context, v Video) error { return errTODO }
-
-// LoadTranscript returns the saved transcript of a video, or nil if there is none.
-func (s *Store) LoadTranscript(ctx context.Context, videoID string) (*transcript.Transcript, error) {
-	return nil, errTODO
-}
-
-// SaveTranscript saves or replaces a transcript. The video does not have to
-// be saved before.
-func (s *Store) SaveTranscript(ctx context.Context, t *transcript.Transcript) error { return errTODO }
-
-// CreateNote saves a note and returns its ID. The video must exist.
-func (s *Store) CreateNote(ctx context.Context, n Note) (int64, error) { return 0, errTODO }
-
-// Notes returns all notes without their Markdown, newest first.
-func (s *Store) Notes(ctx context.Context) ([]Note, error) { return nil, errTODO }
-
-// Note returns one note or ErrNotFound.
-func (s *Store) Note(ctx context.Context, id int64) (Note, error) { return Note{}, errTODO }
-
-// DeleteNote removes a note or returns ErrNotFound. Its .md file stays.
-func (s *Store) DeleteNote(ctx context.Context, id int64) error { return errTODO }
 
 // CreateJob adds a job to the end of the queue or returns ErrDuplicate.
 func (s *Store) CreateJob(ctx context.Context, j NewJob) (Job, error) { return Job{}, errTODO }
