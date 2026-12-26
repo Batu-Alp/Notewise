@@ -2,7 +2,15 @@
 
 Turns a YouTube link or a local video file into Markdown notes with clickable timestamps, in the language and detail level you choose. Runs on your own computer.
 
-Work in progress: the browser interface, the command line, export to Word, PDF and Obsidian, and audio versions work.
+![A link becomes notes and an audio version](docs/demo.gif)
+
+The demo uses made-up sample data and is sped up. [Real runs](docs/measurements.md) take minutes.
+
+- Notes with a summary, sections, key terms and things to try. Every time opens the video at that moment.
+- YouTube videos and your own files, short, normal or detailed, in the language you choose
+- Export to Word, PDF and Obsidian, and an MP3 to listen to
+- Speech recognition and voices run on your computer. Only text goes to the language model, and with Ollama nothing does.
+- A monthly spending limit that is checked before every model call
 
 ## How it works
 
@@ -14,7 +22,22 @@ Work in progress: the browser interface, the command line, export to Word, PDF a
 
 Notes contain only what is said. Code that is shown on the screen but not read out is not included.
 
+The program is one Go binary with an embedded Vue interface and a SQLite database. It has no LLM framework: the prompts, the check of the times and the spending limit are plain Go.
+
+| Folder | Content |
+|---|---|
+| `cmd/notewise` | Command line and server start |
+| `internal/pipeline` | From a video to a note, using `youtube`, `subtitle`, `whisper` and `notes` |
+| `internal/llm` | Claude and Ollama behind one interface, prices and the spending limit |
+| `internal/jobs`, `internal/listen` | Background work |
+| `internal/export`, `internal/speech` | Word, PDF, Obsidian and MP3 |
+| `internal/server`, `internal/store` | HTTP API and database |
+| `web` | Vue interface |
+
 ## Requirements
+
+Developed and tested on Windows 10.
+
 
 - Go 1.27 and [Node.js](https://nodejs.org) 22 or newer to build
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp), which also needs Node.js for YouTube
@@ -79,6 +102,14 @@ Instead of a link you can give the path of a video file. It is transcribed on yo
 
 `-detail` is `short`, `normal` or `detailed`. The path of the finished notes is printed at the end.
 
+## Safety
+
+- The server listens on `127.0.0.1` only, checks the `Host` header and refuses writes from other websites.
+- The API key is only read from `.env` or the environment. It is never logged or sent to the browser.
+- `yt-dlp` runs without cookies, an account or your own configuration of it.
+- Links are passed to programs as separate arguments, never through a shell.
+- Notes are text from a model about an unknown video, so their HTML is shown as text and only `https` links work.
+
 ## Data
 
 Notes, transcripts, jobs and model usage are kept in `data/notewise.db`. Each note is also a `.md` file in `data/notes`, and audio is in `data/audio`. Files of the first version are imported on start.
@@ -86,3 +117,15 @@ Notes, transcripts, jobs and model usage are kept in `data/notewise.db`. Each no
 ## Cost
 
 Each model call is recorded in the database with its tokens and estimated cost. A call that could exceed `llm.monthly_limit_usd` is not made. Transcription is free, because it runs on your computer.
+
+## Development
+
+```
+go test ./...
+go vet ./...
+npm --prefix web test
+```
+
+The tests need no network, GPU or API key: fake programs stand in for yt-dlp, Whisper, Piper and ffmpeg. Tests of the real Word and PDF export are skipped when Pandoc or Edge is missing.
+
+`npm --prefix web run mock` starts a stand-in for the server with sample data, and `npm --prefix web run dev` the interface with live reload. After a build, `npm --prefix web run demo` records the picture above. It needs Microsoft Edge and ffmpeg.

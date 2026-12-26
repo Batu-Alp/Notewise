@@ -37,7 +37,7 @@ Go is at `E:\tools\go\bin\go.exe`; it may not be on PATH.
 2. SQLite, background jobs, API
 3. Vue UI
 4. Export to Word, PDF and Obsidian
-5. Listening script and MP3 (current)
-6. README, tests, demo
+5. Listening script and MP3
+6. README, tests, demo (current)
 
 Do not start a milestone before the user approves the previous one.
