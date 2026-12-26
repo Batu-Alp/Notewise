@@ -1,0 +1,47 @@
+# How the Turkish voice should read English terms: term = spelling.
+# Only terms that it reads badly are here. Add your own, one per line.
+# Suffixes after an apostrophe are kept: branch'e is read as brenç'e.
+
+Actions = Ekşıns
+backend = bekend
+branch = brenç
+bug = bag
+build = bild
+cache = keş
+Claude = Klod
+cloud = klaud
+cluster = klastır
+code = kod
+Codex = Kodeks
+commit = komit
+container = konteynır
+context = kontekst
+Cursor = Körsır
+debug = dibag
+Docker = Dokır
+feature = fiçır
+Google = Gugıl
+hook = huk
+issue = işyu
+JavaScript = Cavaskript
+JSON = ceysın
+latency = leytınsi
+load balancer = lod belensır
+machine learning = maşin lörning
+microservice = maykroservis
+middleware = midılver
+open source = opın sors
+OpenAI = Opın ey ay
+provider = provaydır
+push = puş
+Python = Paytın
+queue = kyu
+release = rilis
+replica = replika
+review = rivyu
+scaling = skeyling
+session = seşın
+SQL = es kyu el
+thread = tred
+timeout = taymaut
+update = apdeyt
