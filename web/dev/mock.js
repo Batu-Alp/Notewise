@@ -1,0 +1,256 @@
+// A stand-in for the Go server that follows docs/api.md, for development and
+// tests. It also serves web/dist with a strict CSP when a build exists.
+//
+//   npm run mock -- [--not-ready] [--slow-upload] [--empty]
+//
+// PORT changes the port. A link whose video ID contains "fail" ends in an error.
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { queueMarkdown, sampleJobs, sampleNotes } from './sample.js'
+
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+const MAX_UPLOAD = 50 * 1024 * 1024
+const DETAILS = ['short', 'normal', 'detailed']
+const HOSTS = ['youtu.be', 'youtube.com', 'www.youtube.com', 'm.youtube.com']
+
+class HttpError extends Error {
+  constructor(status, code, message) {
+    super(message)
+    Object.assign(this, { status, code })
+  }
+}
+
+const invalid = (message) => new HttpError(400, 'invalid_request', message)
+
+/** One entry per tick of a job. */
+const STEPS = [
+  ['metadata', null], ['metadata', null], ['subtitles', null], ['subtitles', null], ['audio', null], ['audio', null],
+  ...Array(5).fill(['loading_model', null]),
+  ...[0, 8, 21, 34, 47, 60, 73, 88, 100].map((p) => ['transcribing', p]),
+  ['writing', null], ['writing', null], ['writing', null],
+]
+
+export function createMock({ notReady = false, slowUpload = false, empty = false, tickMs = 1000 } = {}) {
+  let notes = empty ? [] : sampleNotes()
+  const jobs = empty ? [] : sampleJobs()
+  const cancelling = new Set()
+  let step = 0
+
+  const now = () => new Date().toISOString()
+  const publicNote = ({ markdown, ...note }) => note
+  const settings = {
+    language: 'tr', detail: 'normal', details: DETAILS, provider: 'claude', model: 'claude-haiku-5-5',
+    ready: !notReady, problem: notReady ? 'ANTHROPIC_API_KEY is empty in .env' : '',
+  }
+
+  function end(job, status, fields = {}) {
+    Object.assign(job, { status, stage: '', percent: null, finished_at: now(), ...fields })
+  }
+
+  function finish(job) {
+    if (notReady) return end(job, 'failed', { error: settings.problem })
+    if (job.video_id.includes('fail')) return end(job, 'failed', { error: 'whisper: not enough GPU memory' })
+    const id = Math.max(0, ...notes.map((n) => n.id)) + 1
+    notes.unshift({
+      id, video_id: job.video_id, source: job.source,
+      url: job.source === 'file' ? '' : `https://www.youtube.com/watch?v=${job.video_id}`,
+      title: job.title, channel: job.source === 'file' ? '' : 'Örnek Kanal', duration: 1104,
+      language: job.language, detail: job.detail, transcript: 'whisper', model: settings.model,
+      input_tokens: 5100, output_tokens: 2050, cost_usd: 0.0019, path: `data\\notes\\notes-${id}.md`,
+      created_at: now(), markdown: queueMarkdown,
+    })
+    end(job, 'done', { note_id: id })
+  }
+
+  function tick() {
+    const running = jobs.find((j) => j.status === 'running')
+    if (!running) {
+      const next = jobs.findLast((j) => j.status === 'queued')
+      if (next) Object.assign(next, { status: 'running', stage: STEPS[0][0], started_at: now() })
+      step = 0
+      return
+    }
+    if (cancelling.delete(running.id)) return end(running, 'cancelled')
+    step++
+    if (step >= STEPS.length) return finish(running)
+    const [stage, percent] = STEPS[step]
+    Object.assign(running, { stage, percent })
+    if (stage === 'subtitles') running.title ||= running.source === 'file' ? running.input : `Örnek video ${running.id}`
+  }
+
+  function addJob({ source, input, video_id, language = settings.language, detail = settings.detail }) {
+    checkOptions(language, detail)
+    if (jobs.some((j) => ['queued', 'running'].includes(j.status) && j.video_id === video_id && j.language === language && j.detail === detail)) {
+      throw new HttpError(409, 'duplicate', 'the same job is already queued or running')
+    }
+    const job = {
+      id: Math.max(0, ...jobs.map((j) => j.id)) + 1, source, input, video_id, title: '', language, detail,
+      status: 'queued', stage: '', percent: null, error: '', note_id: null,
+      created_at: now(), started_at: null, finished_at: null,
+    }
+    jobs.unshift(job)
+    return job
+  }
+
+  async function createLinkJob(req) {
+    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) {
+      throw new HttpError(415, 'unsupported_media_type', 'send application/json')
+    }
+    let body
+    try {
+      body = JSON.parse(await read(req, 1 << 16))
+    } catch {
+      throw invalid('the body is not valid JSON')
+    }
+    const unknown = Object.keys(body).find((k) => !['url', 'language', 'detail'].includes(k))
+    if (unknown) throw invalid(`unknown field "${unknown}"`)
+    return addJob({ ...body, source: 'youtube', input: body.url, video_id: videoId(body.url) })
+  }
+
+  async function createFileJob(req) {
+    const boundary = /^multipart\/form-data;.*boundary=(.+)$/.exec(req.headers['content-type'] ?? '')?.[1]
+    if (!boundary) throw new HttpError(415, 'unsupported_media_type', 'send multipart/form-data')
+    const body = await read(req, MAX_UPLOAD, slowUpload)
+    const fields = {}
+    // latin1 keeps one character per byte.
+    for (const part of body.toString('latin1').split(`--${boundary}`).slice(1, -1)) {
+      const name = / name="([^"]*)"/.exec(part)?.[1]
+      if ('file' in fields) throw invalid(`the part "${name}" comes after the file`)
+      if (name === 'file') {
+        fields.file = Buffer.from(/filename="([^"]*)"/.exec(part)?.[1] ?? '', 'latin1').toString('utf8')
+      } else if (name === 'language' || name === 'detail') {
+        fields[name] = part.slice(part.indexOf('\r\n\r\n') + 4, -2)
+      } else {
+        throw invalid(`unknown part "${name}"`)
+      }
+    }
+    if (!fields.file) throw invalid('the part "file" is missing')
+    const { file, ...options } = fields
+    return addJob({ ...options, source: 'file', input: file, video_id: `file-${file}` })
+  }
+
+  function find(list, id) {
+    const item = list.find((x) => x.id === Number(id))
+    if (!item) throw new HttpError(404, 'not_found', 'not found')
+    return item
+  }
+
+  async function route(req, path) {
+    const [, name, id, action] = path.split('/')
+    switch (`${req.method} ${name}${id === undefined ? '' : id === 'file' ? '/file' : '/id'}${action ? `/${action}` : ''}`) {
+      case 'GET settings': return [200, settings]
+      case 'GET usage': {
+        const sum = (key) => notes.reduce((total, note) => total + note[key], 0)
+        return [200, { month: now().slice(0, 7), calls: notes.length, input_tokens: sum('input_tokens'), output_tokens: sum('output_tokens'), cost_usd: sum('cost_usd') + 1.2, limit_usd: 5 }]
+      }
+      case 'GET jobs': return [200, { jobs: jobs.slice(0, 100) }]
+      case 'GET jobs/id': return [200, find(jobs, id)]
+      case 'POST jobs': return [201, await createLinkJob(req)]
+      case 'POST jobs/file': return [201, await createFileJob(req)]
+      case 'POST jobs/id/cancel': {
+        const job = find(jobs, id)
+        if (job.status === 'queued') end(job, 'cancelled')
+        else if (job.status === 'running') cancelling.add(job.id)
+        else throw new HttpError(409, 'invalid_state', "the job's status does not allow this")
+        return [202, job]
+      }
+      case 'POST jobs/id/retry': {
+        const job = find(jobs, id)
+        if (!['failed', 'cancelled', 'interrupted'].includes(job.status)) {
+          throw new HttpError(409, 'invalid_state', "the job's status does not allow this")
+        }
+        Object.assign(job, { status: 'queued', error: '', started_at: null, finished_at: null })
+        return [202, job]
+      }
+      case 'GET notes': return [200, { notes: notes.map(publicNote) }]
+      case 'GET notes/id': return [200, find(notes, id)]
+      case 'DELETE notes/id': {
+        const note = find(notes, id)
+        notes = notes.filter((n) => n !== note)
+        for (const job of jobs) if (job.note_id === note.id) job.note_id = null
+        return [204]
+      }
+      default: throw new HttpError(404, 'not_found', 'not found')
+    }
+  }
+
+  const server = createServer(async (req, res) => {
+    const { port } = server.address()
+    const hosts = [`127.0.0.1:${port}`, `localhost:${port}`]
+    const { pathname } = new URL(req.url, 'http://localhost')
+    const sendJSON = (status, body) => {
+      res.writeHead(status, body && { 'Content-Type': 'application/json' })
+      res.end(body && JSON.stringify(body))
+    }
+    try {
+      const { host, origin } = req.headers
+      if (!hosts.includes(host)) throw new HttpError(403, 'forbidden', 'unknown host')
+      if (req.method !== 'GET' && origin && !hosts.includes(origin.replace('http://', ''))) {
+        throw new HttpError(403, 'forbidden', 'request from another origin')
+      }
+      if (pathname.startsWith('/api/')) return sendJSON(...await route(req, pathname.slice(4)))
+      await sendFile(res, pathname)
+    } catch (error) {
+      if (!error.status) console.error(error)
+      sendJSON(error.status ?? 500, {
+        error: { code: error.code ?? 'internal', message: error.status ? error.message : 'internal error' },
+      })
+    }
+  })
+  const timer = setInterval(tick, tickMs)
+  server.on('close', () => clearInterval(timer))
+  return server
+}
+
+function checkOptions(language, detail) {
+  if (!/^[a-z]{2,3}$/.test(language)) throw invalid('bad language')
+  if (!DETAILS.includes(detail)) throw invalid('bad detail level')
+}
+
+function videoId(link) {
+  try {
+    const url = new URL(link.includes('://') ? link : `https://${link}`)
+    const id = url.hostname === 'youtu.be' ? url.pathname.slice(1) : url.searchParams.get('v')
+    if (HOSTS.includes(url.hostname) && /^[\w-]{11}$/.test(id)) return id
+  } catch {
+    // Not a URL.
+  }
+  throw new HttpError(400, 'invalid_link', 'this is not a YouTube video link')
+}
+
+async function read(req, limit, slow = false) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size <= limit) chunks.push(chunk)
+    if (slow) await new Promise((resolve) => setTimeout(resolve, 30))
+  }
+  if (size > limit) throw new HttpError(413, 'too_large', 'the file is too large')
+  return Buffer.concat(chunks)
+}
+
+async function sendFile(res, pathname) {
+  const file = normalize(join(DIST, pathname === '/' ? 'index.html' : pathname))
+  let body
+  try {
+    if (!file.startsWith(DIST)) throw new Error('outside dist')
+    body = await readFile(file)
+  } catch {
+    throw new HttpError(404, 'not_found', 'not found (run "npm run build" to serve the app)')
+  }
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff' })
+  res.end(body)
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const has = (flag) => process.argv.includes(flag)
+  const server = createMock({ notReady: has('--not-ready'), slowUpload: has('--slow-upload'), empty: has('--empty') })
+  server.listen(Number(process.env.PORT) || 8765, '127.0.0.1', () => {
+    console.log(`Mock API on http://127.0.0.1:${server.address().port}`)
+  })
+}

@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { renderNote } from '../src/lib/markdown.js'
+
+const html = (markdown) => renderNote(markdown).html
+
+test('only https links become links', () => {
+  for (const url of [
+    'javascript:alert(1)', 'JaVaScRiPt:alert(1)', '&#106;avascript:alert(1)', 'java&#10;script:alert(1)',
+    'data:text/html;base64,PHNjcmlwdD4=', 'vbscript:x', 'file:///C:/x', 'http://example.com', '//example.com', '/api/notes', '#/notes/1',
+  ]) {
+    for (const markdown of [`[x](${url})`, `[x](<${url}>)`, `[x][r]\n\n[r]: ${url}`, `<${url}>`]) {
+      assert.doesNotMatch(html(markdown), /<a|href/i, markdown)
+    }
+  }
+  assert.match(html('[x](https://example.com/)'), /<a href="https:\/\/example\.com\/" target="_blank" rel="noopener noreferrer">x<\/a>/)
+  assert.match(html('<https://example.com/>'), /rel="noopener noreferrer"/)
+})
+
+test('plain addresses are not linked', () => {
+  assert.doesNotMatch(html('see https://example.com'), /<a/)
+})
+
+test('raw HTML is shown as text', () => {
+  const out = html('<script>alert(1)</script>\n\n<img src=x onerror=alert(1)> and <b onclick="x()">b</b>\n\n## <svg onload=x>\n')
+  assert.doesNotMatch(out, /<(script|img|b|svg)\b/)
+  assert.match(out, /&lt;script&gt;/)
+})
+
+test('attributes cannot be broken out of', () => {
+  const out = html('[x](https://example.com/"onclick="alert(1) "t\\" onclick=\\"x")')
+  assert.doesNotMatch(out, /<a[^>]*" onclick=/)
+})
+
+test('images are never loaded', () => {
+  assert.doesNotMatch(html('![x](https://example.com/a.png) ![y][r]\n\n[r]: https://example.com/b.png'), /<img/)
+})
+
+test('time links are marked', () => {
+  assert.match(html('([1:05](https://www.youtube.com/watch?v=a&t=65s))'), /class="time">1:05</)
+  assert.doesNotMatch(html('[Channel](https://www.youtube.com/)'), /class=/)
+})
+
+test('the outline splits titles and times', () => {
+  const { outline, html: out } = renderNote([
+    '# Title', '## Özet', '## `git` ve **CI** ([1:05](https://www.youtube.com/watch?v=a&t=65s))', '### Local (1:02:03)', '## 3 kural (kısa)',
+  ].join('\n\n'))
+  assert.deepEqual(outline, [
+    { id: 's1', level: 2, title: 'Özet', time: '' },
+    { id: 's2', level: 2, title: 'git ve CI', time: '1:05' },
+    { id: 's3', level: 3, title: 'Local', time: '1:02:03' },
+    { id: 's4', level: 2, title: '3 kural (kısa)', time: '' },
+  ])
+  assert.match(out, /<h2 id="s2" tabindex="-1">/)
+})
