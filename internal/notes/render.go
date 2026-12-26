@@ -18,6 +18,9 @@ var timePattern = regexp.MustCompile("`[^`]*`" + `|\[(\d{1,3}(?::\d{2}){1,2})\](
 
 var sectionPattern = regexp.MustCompile(`(?m)^## \[\d{1,3}(?::\d{2}){1,2}\]`)
 
+// headingPattern finds a heading that starts with a linked time.
+var headingPattern = regexp.MustCompile(`^(#{2,6}) (\[[\d:]+\]\([^)]*\)) +(.+)$`)
+
 // render turns the model's text into the final document. It returns how many
 // timestamps were removed because they are not in the transcript.
 func render(m *youtube.Metadata, t *transcript.Transcript, language, text string) (string, int, error) {
@@ -63,7 +66,8 @@ func knownTimes(m *youtube.Metadata, t *transcript.Transcript) map[int]bool {
 }
 
 // linkTimes replaces every [time] with a link into the video. Times that are
-// not known were made up and are removed.
+// not known were made up and are removed. In headings the time moves behind the
+// title: "## Images ([1:05](link))".
 func linkTimes(text, videoID string, known map[int]bool) (string, int) {
 	removed := 0
 	lines := strings.Split(text, "\n")
@@ -92,7 +96,7 @@ func linkTimes(text, videoID string, known map[int]bool) (string, int) {
 		if removed > before {
 			line = strings.TrimRight(strings.ReplaceAll(line, "##  ", "## "), " ")
 		}
-		lines[i] = line
+		lines[i] = headingPattern.ReplaceAllString(line, "$1 $3 ($2)")
 	}
 	return strings.Join(lines, "\n"), removed
 }

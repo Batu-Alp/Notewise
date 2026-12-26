@@ -44,7 +44,7 @@ func TestWrite(t *testing.T) {
 ## Özet
 Kısa.
 
-## [1:05](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=65s) Images
+## Images ([1:05](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=65s))
 - Point [1:00:05](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=3605s)
 `
 	if n.Markdown != want || n.RemovedTimes != 0 {
@@ -90,12 +90,14 @@ func TestLinkTimes(t *testing.T) {
 		removed        int
 	}{
 		{"known time", "a [1:05] b", "a " + link + " b", 0},
-		{"chapter between blocks", "## [3:06] Topic", "## [3:06](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=186s) Topic", 0},
+		{"chapter between blocks", "## [3:06] Topic", "## Topic ([3:06](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=186s))", 0},
 		{"leading zero", "[01:05]", link, 0},
 		{"minutes above an hour", "[60:05]", "[1:00:05](https://www.youtube.com/watch?v=aaaaaaaaaaa&t=3605s)", 0},
 		{"link written by the model", "[1:05](https://evil.example)", link, 0},
 		{"invented time", "- point [2:22]", "- point", 1},
 		{"invented time in heading", "## [2:22] Topic", "## Topic", 1},
+		{"time already behind the title", "## Topic ([1:05])", "## Topic (" + link + ")", 0},
+		{"heading in a code block", "```\n## [1:05] a\n```", "```\n## [1:05] a\n```", 0},
 		{"inline code", "`a[1:05]`", "`a[1:05]`", 0},
 		{"code block", "```\na[1:05]\n```", "```\na[1:05]\n```", 0},
 		{"checkbox", "- [ ] try", "- [ ] try", 0},
