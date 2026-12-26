@@ -35,8 +35,8 @@ Go is at `E:\tools\go\bin\go.exe`; it may not be on PATH.
 
 1. CLI: link to transcript to Markdown notes
 2. SQLite, background jobs, API
-3. Vue UI (current)
-4. Export to Word, PDF and Obsidian
+3. Vue UI
+4. Export to Word, PDF and Obsidian (current)
 5. Listening script and MP3
 6. README, tests, demo
 
