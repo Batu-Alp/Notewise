@@ -70,6 +70,23 @@ func TestWord(t *testing.T) {
 	}
 }
 
+func TestPDF(t *testing.T) {
+	e := newExporter(t)
+	if e.edge == "" {
+		t.Skip("Microsoft Edge is not installed")
+	}
+	data, err := e.File(t.Context(), store.Note{Markdown: sample, Language: "tr"}, PDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("https://www.youtube.com/watch?v=a&t=42s")) {
+		t.Errorf("got %d bytes without the link", len(data))
+	}
+	if left, _ := os.ReadDir(e.tempDir); len(left) > 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}
+
 func TestMissingPandoc(t *testing.T) {
 	e := New(config.Export{Pandoc: "no-such-program"}, t.TempDir())
 	if len(e.Formats()) != 0 {

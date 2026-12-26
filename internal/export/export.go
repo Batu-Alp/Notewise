@@ -23,6 +23,7 @@ type Format string
 
 const (
 	Word Format = "docx"
+	PDF  Format = "pdf"
 )
 
 // ErrUnavailable means that a program or a setting for a format is missing.
@@ -36,6 +37,7 @@ const (
 // Exporter converts one note at a time.
 type Exporter struct {
 	pandoc  string // empty when missing
+	edge    string // empty when missing
 	tempDir string
 	busy    chan struct{}
 }
@@ -47,7 +49,7 @@ func New(cfg config.Export, tempDir string) *Exporter {
 	for _, dir := range leftovers {
 		_ = os.RemoveAll(dir)
 	}
-	return &Exporter{pandoc: find(cfg.Pandoc), tempDir: tempDir, busy: make(chan struct{}, 1)}
+	return &Exporter{pandoc: find(cfg.Pandoc), edge: findEdge(cfg.Edge), tempDir: tempDir, busy: make(chan struct{}, 1)}
 }
 
 func find(program string) string {
@@ -66,6 +68,9 @@ func (e *Exporter) Formats() []Format {
 	formats := []Format{}
 	if e.pandoc != "" {
 		formats = append(formats, Word)
+		if e.edge != "" {
+			formats = append(formats, PDF)
+		}
 	}
 	return formats
 }
@@ -74,12 +79,16 @@ func (e *Exporter) Formats() []Format {
 func (e *Exporter) File(ctx context.Context, n store.Note, format Format) ([]byte, error) {
 	convert := map[Format]func(context.Context, store.Note, string) ([]byte, error){
 		Word: e.word,
+		PDF:  e.pdf,
 	}[format]
 	if convert == nil {
 		return nil, fmt.Errorf("unknown export format %q", format)
 	}
 	if e.pandoc == "" {
 		return nil, fmt.Errorf("%w: Pandoc was not found, see export.pandoc in config.json", ErrUnavailable)
+	}
+	if format == PDF && e.edge == "" {
+		return nil, fmt.Errorf("%w: Microsoft Edge was not found, see export.edge in config.json", ErrUnavailable)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)

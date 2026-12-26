@@ -27,6 +27,7 @@
     "cache_dir": ""
   },
   "export": {
-    "pandoc": "pandoc"
+    "pandoc": "pandoc",
+    "edge": ""
   }
 }

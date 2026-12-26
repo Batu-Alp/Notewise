@@ -12,7 +12,7 @@ import (
 
 type fakeExporter struct{ err error }
 
-func (f *fakeExporter) Formats() []export.Format { return []export.Format{export.Word} }
+func (f *fakeExporter) Formats() []export.Format { return []export.Format{export.Word, export.PDF} }
 
 func (f *fakeExporter) File(_ context.Context, n store.Note, format export.Format) ([]byte, error) {
 	return []byte(string(format) + " of " + n.Markdown), f.err
