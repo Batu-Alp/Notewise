@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Batu-Alp/Notewise/internal/process"
 	"github.com/Batu-Alp/Notewise/internal/store"
@@ -36,6 +37,19 @@ func findEdge(configured string) string {
 	return find("msedge")
 }
 
+const profilePrefix = "notewise-edge-"
+
+// removeOldProfiles deletes what killed exports have left. A new profile can
+// belong to another Notewise that is running.
+func removeOldProfiles() {
+	dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), profilePrefix+"*"))
+	for _, dir := range dirs {
+		if info, err := os.Stat(dir); err == nil && time.Since(info.ModTime()) > time.Hour {
+			_ = os.RemoveAll(dir)
+		}
+	}
+}
+
 func (e *Exporter) pdf(ctx context.Context, n store.Note, dir string) ([]byte, error) {
 	body := filepath.Join(dir, "body.html")
 	if err := e.runPandoc(ctx, n, dir, "--to=html5", "--syntax-highlighting=none", "--wrap=none", "--output="+body); err != nil {
@@ -58,11 +72,20 @@ func (e *Exporter) pdf(ctx context.Context, n store.Note, dir string) ([]byte, e
 		return nil, err
 	}
 
+	// Edge writes hundreds of small files into a new profile. On a hard disk
+	// that takes 20 seconds, so the profile goes to the system's folder and not
+	// to the data folder.
+	profile, err := os.MkdirTemp("", profilePrefix+"*")
+	if err != nil {
+		return nil, err
+	}
+	defer removeAll(profile)
+
 	address := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(source), "/")}
 	cmd := process.Command(ctx, e.edge,
 		"--headless", "--disable-gpu",
 		// An empty profile, so that nothing of the user's own browser is used.
-		"--user-data-dir="+filepath.Join(dir, "profile"),
+		"--user-data-dir="+profile,
 		"--no-first-run", "--disable-extensions", "--disable-sync", "--disable-background-networking",
 		"--host-resolver-rules=MAP * ~NOTFOUND",
 		"--no-pdf-header-footer", "--generate-pdf-document-outline",
