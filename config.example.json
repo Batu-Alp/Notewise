@@ -30,5 +30,10 @@
     "pandoc": "pandoc",
     "edge": "",
     "obsidian_dir": ""
+  },
+  "speech": {
+    "python": "python",
+    "ffmpeg": "ffmpeg",
+    "voices": {}
   }
 }

@@ -19,6 +19,7 @@ type Config struct {
 	YtDlp   YtDlp   `json:"yt_dlp"`
 	Whisper Whisper `json:"whisper"`
 	Export  Export  `json:"export"`
+	Speech  Speech  `json:"speech"`
 }
 
 // Notes holds the defaults for the command-line options.
@@ -64,6 +65,13 @@ type Export struct {
 	Edge        string `json:"edge"` // prints PDFs; empty looks in the usual folders
 }
 
+// Speech configures how notes are read aloud.
+type Speech struct {
+	Python string            `json:"python"` // Python that has piper-tts installed
+	FFmpeg string            `json:"ffmpeg"`
+	Voices map[string]string `json:"voices"` // Piper's .onnx file for each language code
+}
+
 // Default returns settings that find every tool on PATH.
 func Default() Config {
 	return Config{
@@ -77,6 +85,7 @@ func Default() Config {
 		YtDlp:   YtDlp{Path: "yt-dlp", JSRuntime: "node"},
 		Whisper: Whisper{Python: "python", Model: "medium", Device: "cuda", ComputeType: "int8"},
 		Export:  Export{Pandoc: "pandoc"},
+		Speech:  Speech{Python: "python", FFmpeg: "ffmpeg", Voices: map[string]string{}},
 	}
 }
 

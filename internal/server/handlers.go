@@ -250,6 +250,7 @@ func (s *server) deleteNote(w http.ResponseWriter, r *http.Request) error {
 	if err := s.Store.DeleteNote(r.Context(), id); err != nil {
 		return err
 	}
+	s.Listen.Forget(id)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
