@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { createMock } from '../dev/mock.js'
+import { api, toApiError } from '../src/lib/api.js'
+
+// The client is tested against the mock server, with relative paths as in a browser.
+const realFetch = globalThis.fetch
+let server
+let base
+
+before(async () => {
+  server = createMock({ tickMs: 5 })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  base = `http://127.0.0.1:${server.address().port}`
+  globalThis.fetch = (path, options) => realFetch(base + path, options)
+})
+after(() => {
+  globalThis.fetch = realFetch
+  server.close()
+})
+
+const job = (id) => ({ url: `https://youtu.be/${id}`, language: 'tr', detail: 'normal' })
+async function ended(id) {
+  for (;;) {
+    const found = (await api.jobs()).find((j) => j.id === id)
+    if (!['queued', 'running'].includes(found.status)) return found
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
+test('error bodies', () => {
+  const known = toApiError(400, '{"error":{"code":"invalid_link","message":"no"}}')
+  assert.deepEqual([known.code, known.message, known.status], ['invalid_link', 'no', 400])
+  assert.equal(toApiError(502, '').code, 'offline')
+  assert.equal(toApiError(500, '<html>').code, 'offline')
+  assert.equal(toApiError(404, 'null').code, 'unexpected')
+  assert.equal(toApiError(400, '{"error":{}}').code, 'unexpected')
+})
+
+test('a job runs, makes a note, and the note can be deleted', async () => {
+  const created = await api.createJob(job('aaaaaaaaaaa'))
+  assert.equal(created.status, 'queued')
+  await assert.rejects(api.createJob(job('aaaaaaaaaaa')), { code: 'duplicate' })
+  const done = await ended(created.id)
+  assert.equal(done.status, 'done')
+  assert.match((await api.note(done.note_id)).markdown, /^# /)
+  assert.equal(await api.deleteNote(done.note_id), null)
+  await assert.rejects(api.note(done.note_id), { code: 'not_found', status: 404 })
+  assert.equal((await ended(created.id)).note_id, null)
+})
+
+test('failure, retry and cancel', async () => {
+  const { id } = await api.createJob(job('failfailfai'))
+  assert.equal((await ended(id)).status, 'failed')
+  await assert.rejects(api.cancelJob(id), { code: 'invalid_state' })
+  assert.equal((await api.retryJob(id)).status, 'queued')
+  await api.cancelJob(id)
+  assert.equal((await ended(id)).status, 'cancelled')
+})
+
+test('a bad link', async () => {
+  await assert.rejects(api.createJob({ url: 'https://example.com', language: 'tr', detail: 'normal' }), { code: 'invalid_link' })
+})
+
+test('the mock is as strict as the contract', async () => {
+  const post = (path, options) => realFetch(base + path, { method: 'POST', ...options }).then((r) => r.status)
+  const form = (...names) => {
+    const data = new FormData()
+    for (const name of names) data.append(name, name === 'file' ? new File(['x'], 'ders.mp4') : 'tr')
+    return data
+  }
+  assert.equal(await post('/api/jobs', { body: '{}', headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example' } }), 403)
+  assert.equal(await post('/api/jobs', { body: '{}' }), 415)
+  assert.equal(await post('/api/jobs/file', { body: form('file', 'language') }), 400)
+  assert.equal(await post('/api/jobs/file', { body: form('language', 'file') }), 201)
+})
+
+test('a server that is gone', async () => {
+  const fetchNow = globalThis.fetch
+  globalThis.fetch = () => Promise.reject(new TypeError('fetch failed'))
+  await assert.rejects(api.jobs(), { code: 'offline' })
+  globalThis.fetch = fetchNow
+})
