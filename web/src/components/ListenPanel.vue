@@ -5,6 +5,7 @@ import { createPoller } from '../lib/polling.js'
 import { problemKey } from '../lib/problems.js'
 import { cancelListening, getListening, loadUsage, startListening } from '../state.js'
 import AppIcon from './AppIcon.vue'
+import AudioPlayer from './AudioPlayer.vue'
 
 const props = defineProps({ note: { type: Object, required: true } })
 
@@ -76,7 +77,7 @@ onUnmounted(() => {
       <details><summary>{{ t('problem.technical') }}</summary><code lang="en">{{ spoken.error }}</code></details>
     </div>
     <p v-if="problem" class="problem" role="alert">{{ errorText(problem) }}</p>
-    <audio v-if="spoken.audio_url" controls preload="metadata" :src="spoken.audio_url"></audio>
+    <AudioPlayer v-if="spoken.audio_url" :note-id="note.id" :src="spoken.audio_url" />
     <details v-if="spoken.script">
       <summary>{{ t('listen.read') }}</summary>
       <div class="script" :lang="note.language">

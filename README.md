@@ -92,6 +92,8 @@ The Turkish voice reads some English terms badly, so `data/pronunciation.tr.txt`
 
 Piper and its voices are not part of Notewise. Each voice has its own license: `tr_TR-dfki-medium` is CC BY-NC-SA 4.0, so its audio is not for commercial use.
 
+The player remembers the speed you choose, and where you stopped in each note.
+
 ### Command line
 
 ```
