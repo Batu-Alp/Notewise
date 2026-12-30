@@ -72,7 +72,8 @@ const tr = {
 
   'notes.title': 'Notlarım',
   'notes.filter': 'Notlarda ara',
-  'notes.filterPlaceholder': 'Başlık ya da kanal ara',
+  'notes.filterPlaceholder': 'Başlıkta ve notlarda ara',
+  'notes.searching': 'Aranıyor…',
   'notes.noMatch': '"{query}" için not bulunamadı.',
   'notes.localFile': 'Bilgisayarımdan',
   'notes.loading': 'Yükleniyor…',
@@ -237,7 +238,8 @@ const en = {
 
   'notes.title': 'My notes',
   'notes.filter': 'Search notes',
-  'notes.filterPlaceholder': 'Search by title or channel',
+  'notes.filterPlaceholder': 'Search titles and notes',
+  'notes.searching': 'Searching…',
   'notes.noMatch': 'No notes found for "{query}".',
   'notes.localFile': 'From my computer',
   'notes.loading': 'Loading…',

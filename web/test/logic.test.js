@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { filterNotes } from '../src/lib/filter.js'
+import { filterNotes, highlight } from '../src/lib/filter.js'
 import { clock, elapsed, fileSize, languageName, percent, usd } from '../src/lib/format.js'
 import { activeJobs, endKey, openProblems, stepOf, STEPS, takeEnded } from '../src/lib/jobs.js'
 import { languageOptions } from '../src/lib/languages.js'
@@ -86,6 +86,18 @@ test('filter ignores case, accents and the Turkish i', () => {
   assert.deepEqual(titles('isik'), ['Işık hızı'])
   assert.equal(titles(' ').length, 2)
   assert.equal(titles('yok').length, 0)
+  assert.equal(titles('sarimi').length, 0)
+  assert.equal(titles('tasar').length, 1)
+})
+
+test('the found words are marked in the original text', () => {
+  const hits = (text, query) => highlight(text, query).filter((p) => p.hit).map((p) => p.text)
+  assert.deepEqual(highlight('Işık hızı', 'isik'), [{ text: 'Işık', hit: true }, { text: ' hızı', hit: false }])
+  assert.deepEqual(hits('İSTANBUL ve istanbul', 'istanbul'), ['İSTANBUL', 'istanbul'])
+  assert.deepEqual(hits('😀 o\u0308zet', 'ÖZET'), ['o\u0308zet'])
+  assert.deepEqual(hits('kolay olaylar, olay', 'olay'), ['olay', 'olay'])
+  assert.deepEqual(hits('abc', ' '), [])
+  assert.deepEqual(highlight('', 'a'), [])
 })
 
 test('routes', () => {

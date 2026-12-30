@@ -9,6 +9,7 @@ The demo uses made-up sample data and is sped up. [Real runs](docs/measurements.
 - Notes with a summary, sections, key terms and things to try. Every time opens the video at that moment.
 - YouTube videos and your own files, short, normal or detailed, in the language you choose
 - Export to Word, PDF and Obsidian, and an MP3 to listen to
+- Search in the titles and the text of all notes
 - Speech recognition and voices run on your computer. Only text goes to the language model, and with Ollama nothing does.
 - A monthly spending limit that is checked before every model call
 
@@ -31,6 +32,7 @@ The program is one Go binary with an embedded Vue interface and a SQLite databas
 | `internal/llm` | Claude and Ollama behind one interface, prices and the spending limit |
 | `internal/jobs`, `internal/listen` | Background work |
 | `internal/export`, `internal/speech` | Word, PDF, Obsidian and MP3 |
+| `internal/search` | Search in the notes, without regard to case and accents |
 | `internal/server`, `internal/store` | HTTP API and database |
 | `web` | Vue interface |
 

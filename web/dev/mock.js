@@ -173,7 +173,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
     res.end('sample')
   }
 
-  async function route(req, path) {
+  async function route(req, path, query) {
     const [, name, id, ...rest] = path.split('/')
     const action = rest.join('/')
     switch (`${req.method} ${name}${id === undefined ? '' : id === 'file' ? '/file' : '/id'}${action ? `/${action}` : ''}`) {
@@ -202,7 +202,14 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
         return [202, job]
       }
       case 'GET notes': return [200, { notes: notes.map(publicNote) }]
-      case 'GET notes/id': return [200, find(notes, id)]
+      case 'GET notes/id': {
+        if (id !== 'search') return [200, find(notes, id)]
+        const words = (query.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+        if (!words.length) throw new HttpError(400, 'invalid_request', 'q must have at least one word')
+        const has = (text) => words.every((word) => text.toLowerCase().includes(word))
+        return [200, { matches: notes.filter((n) => has(`${n.title} ${n.channel} ${n.markdown}`))
+          .map((n) => ({ id: n.id, excerpt: n.markdown.split('\n').slice(1).find(has) ?? '' })) }]
+      }
       case 'POST notes/id/obsidian': return [200, { path: `C:\\vault\\${find(notes, id).title}.md` }]
       case 'GET notes/id/listening': return [200, listening(id)]
       case 'POST notes/id/listening': return [202, listening(id, 'start')]
@@ -220,7 +227,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
   const server = createServer(async (req, res) => {
     const { port } = server.address()
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`]
-    const { pathname } = new URL(req.url, 'http://localhost')
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost')
     const sendJSON = (status, body) => {
       res.writeHead(status, body && { 'Content-Type': 'application/json' })
       res.end(body && JSON.stringify(body))
@@ -236,7 +243,7 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       const exported = /^\/api\/notes\/(\d+)\/export$/.exec(pathname)?.[1]
       if (exported && req.method === 'POST') return await sendExport(req, res, exported)
       if (/^\/api\/notes\/\d+\/listening\/audio$/.test(pathname)) return sendAudio(res, demo ? 312 : 2)
-      if (pathname.startsWith('/api/')) return sendJSON(...await route(req, pathname.slice(4)))
+      if (pathname.startsWith('/api/')) return sendJSON(...await route(req, pathname.slice(4), searchParams))
       await sendFile(res, pathname)
     } catch (error) {
       if (!error.status) console.error(error)
