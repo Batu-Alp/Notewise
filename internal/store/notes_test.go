@@ -100,6 +100,11 @@ func TestNotes(t *testing.T) {
 	if len(list) != 3 || list[0].ID != newerID || list[1] != n || list[2].ID != olderID {
 		t.Errorf("wrong list: %+v", list)
 	}
+	full, err := s.FullNotes(t.Context())
+	must(t, err)
+	if len(full) != 3 || full[0].ID != newerID || full[1].Markdown != testNote("a").Markdown {
+		t.Errorf("wrong full list: %+v", full)
+	}
 
 	must(t, s.DeleteNote(t.Context(), n.ID))
 	wantErr(t, s.DeleteNote(t.Context(), n.ID), ErrNotFound)

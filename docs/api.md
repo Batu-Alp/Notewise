@@ -79,6 +79,7 @@ Clients poll `GET /api/jobs` once a second while a job is queued or running.
 | Request | Answer |
 |---|---|
 | `GET /api/notes` | 200 and `{"notes": [...]}`, newest first |
+| `GET /api/notes/search?q=...` | 200 and `{"matches": [{"id": 3, "excerpt": "..."}]}`, newest first: the notes with every word in the title, the channel or the text, also as the start of a longer word. Case and accents do not matter. `excerpt` is a line of the text without Markdown, `""` when only the title or channel matches. |
 | `GET /api/notes/{id}` | 200 and the note with one more field, `markdown` |
 | `DELETE /api/notes/{id}` | 204. The `.md` file stays on disk, the spoken version is deleted. |
 | `POST /api/notes/{id}/export` with `{"format": "docx"}` or `"pdf"` | 200 and the file, with its name in `Content-Disposition` |

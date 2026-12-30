@@ -27,6 +27,7 @@ type Store interface {
 	Jobs(ctx context.Context, limit int) ([]store.Job, error)
 	Job(ctx context.Context, id int64) (store.Job, error)
 	Notes(ctx context.Context) ([]store.Note, error)
+	FullNotes(ctx context.Context) ([]store.Note, error)
 	Note(ctx context.Context, id int64) (store.Note, error)
 	DeleteNote(ctx context.Context, id int64) error
 	Video(ctx context.Context, id string) (store.Video, error)
@@ -98,6 +99,7 @@ func New(o Options) http.Handler {
 		"POST /api/jobs/{id}/cancel":            s.cancelJob,
 		"POST /api/jobs/{id}/retry":             s.retryJob,
 		"GET /api/notes":                        s.listNotes,
+		"GET /api/notes/search":                 s.searchNotes,
 		"GET /api/notes/{id}":                   s.getNote,
 		"DELETE /api/notes/{id}":                s.deleteNote,
 		"POST /api/notes/{id}/export":           s.exportNote,
