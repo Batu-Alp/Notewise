@@ -70,6 +70,7 @@ export const api = {
   cancelJob: (id) => request('POST', `/jobs/${id}/cancel`),
   retryJob: (id) => request('POST', `/jobs/${id}/retry`),
   notes: async () => (await request('GET', '/notes')).notes,
+  searchNotes: async (query) => (await request('GET', `/notes/search?${new URLSearchParams({ q: query })}`)).matches,
   note: (id) => request('GET', `/notes/${id}`),
   deleteNote: (id) => request('DELETE', `/notes/${id}`),
   exportNote,

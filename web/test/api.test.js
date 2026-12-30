@@ -54,6 +54,14 @@ test('a job runs, makes a note, and the note can be deleted', async () => {
   assert.equal((await ended(created.id)).note_id, null)
 })
 
+test('notes are searched', async () => {
+  const [note] = await api.notes()
+  const matches = await api.searchNotes(note.title)
+  assert.ok(matches.some((m) => m.id === note.id && typeof m.excerpt === 'string'))
+  assert.deepEqual(await api.searchNotes('a&q=b#%'), [])
+  await assert.rejects(api.searchNotes(' '), { code: 'invalid_request' })
+})
+
 test('the spoken version of a note', async () => {
   const { id } = (await api.notes()).find((n) => n.language === 'tr')
   assert.equal((await api.listening(id)).status, 'none')

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Batu-Alp/Notewise/internal/export"
 	"github.com/Batu-Alp/Notewise/internal/notes"
+	"github.com/Batu-Alp/Notewise/internal/search"
 	"github.com/Batu-Alp/Notewise/internal/store"
 	"github.com/Batu-Alp/Notewise/internal/youtube"
 )
@@ -19,6 +20,7 @@ import (
 const (
 	maxJSONBytes  = 64 << 10
 	maxListedJobs = 100
+	maxQueryBytes = 1000
 )
 
 type jobJSON struct {
@@ -223,6 +225,31 @@ func (s *server) listNotes(w http.ResponseWriter, r *http.Request) error {
 		out = append(out, newNoteJSON(n))
 	}
 	writeJSON(w, http.StatusOK, map[string][]noteJSON{"notes": out})
+	return nil
+}
+
+type matchJSON struct {
+	ID      int64  `json:"id"`
+	Excerpt string `json:"excerpt"`
+}
+
+func (s *server) searchNotes(w http.ResponseWriter, r *http.Request) error {
+	text := r.URL.Query().Get("q")
+	query := search.Parse(text)
+	if len(query) == 0 || len(text) > maxQueryBytes {
+		return errInvalid("q must have at least one word and at most 1000 bytes")
+	}
+	list, err := s.Store.FullNotes(r.Context())
+	if err != nil {
+		return err
+	}
+	out := []matchJSON{}
+	for _, n := range list {
+		if excerpt, ok := query.Match(n.Video.Title+" "+n.Video.Channel, n.Markdown); ok {
+			out = append(out, matchJSON{n.ID, excerpt})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string][]matchJSON{"matches": out})
 	return nil
 }
 

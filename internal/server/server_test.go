@@ -288,6 +288,19 @@ func TestNotes(t *testing.T) {
 		t.Errorf("note = %v", note)
 	}
 
+	for query, want := range map[string]string{
+		"T%C4%B0TLE": `{"matches":[{"id":1,"excerpt":"Title"}]}`,
+		"x":          `{"matches":[{"id":2,"excerpt":"x"}]}`,
+		"none":       `{"matches":[]}`,
+	} {
+		if got := strings.TrimSpace(e.do("GET", "/api/notes/search?q="+query, "").Body.String()); got != want {
+			t.Errorf("search %q = %s", query, got)
+		}
+	}
+	for _, query := range []string{"", "+", strings.Repeat("a", 1001)} {
+		wantError(t, e.do("GET", "/api/notes/search?q="+query, ""), 400, "invalid_request")
+	}
+
 	if w := e.do("DELETE", "/api/notes/1", ""); w.Code != 204 || w.Body.Len() != 0 {
 		t.Errorf("delete = %d %s", w.Code, w.Body)
 	}

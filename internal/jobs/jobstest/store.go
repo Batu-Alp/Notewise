@@ -238,13 +238,20 @@ func (s *Store) LoadTranscript(ctx context.Context, videoID string) (*transcript
 }
 
 func (s *Store) Notes(ctx context.Context) ([]store.Note, error) {
+	list, err := s.FullNotes(ctx)
+	for i := range list {
+		list[i].Markdown = ""
+	}
+	return list, err
+}
+
+func (s *Store) FullNotes(ctx context.Context) ([]store.Note, error) {
 	if err := s.lock(ctx, "Notes"); err != nil {
 		return nil, err
 	}
 	defer s.mu.Unlock()
 	var list []store.Note
 	for _, n := range slices.Backward(s.notes) {
-		n.Markdown = ""
 		list = append(list, n)
 	}
 	return list, nil

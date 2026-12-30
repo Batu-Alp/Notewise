@@ -200,8 +200,13 @@ func scanNote(row scanner) (Note, error) {
 }
 
 // Notes returns all notes without their Markdown, newest first.
-func (s *Store) Notes(ctx context.Context) ([]Note, error) {
-	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(selectNotes, "''")+"ORDER BY n.created_at DESC, n.id DESC")
+func (s *Store) Notes(ctx context.Context) ([]Note, error) { return s.listNotes(ctx, "''") }
+
+// FullNotes returns all notes with their Markdown, newest first.
+func (s *Store) FullNotes(ctx context.Context) ([]Note, error) { return s.listNotes(ctx, "n.markdown") }
+
+func (s *Store) listNotes(ctx context.Context, markdown string) ([]Note, error) {
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(selectNotes, markdown)+"ORDER BY n.created_at DESC, n.id DESC")
 	if err != nil {
 		return nil, fmt.Errorf("list notes: %w", err)
 	}

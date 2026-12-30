@@ -156,6 +156,7 @@ export async function deleteNote(id) {
   poller.now() // its job now has no note
 }
 
+export const searchNotes = (query) => checked(api.searchNotes(query))
 export const getNote = (id) => checked(api.note(id))
 export const exportNote = (id, format) => checked(api.exportNote(id, format))
 export const saveToObsidian = (id) => checked(api.saveToObsidian(id))
