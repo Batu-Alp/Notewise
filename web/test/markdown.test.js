@@ -64,3 +64,15 @@ test('the title and the source are left to the page', () => {
   assert.match(html('# Only a title\n\nText'), /Only a title[^]*Text/)
   assert.match(html('Text\n\n## Section'), /Text/)
 })
+
+test('things to try get checkboxes', () => {
+  const note = '# T\n\n## Özet\n\n- point\n\n## Denenecekler\n\n- Run `a <b>` now\n  - detail\n- Second\n\n## Other\n\n- point'
+  const { html: body, full, things } = renderNote(note, ['Second'])
+  assert.deepEqual(things, ['Run a <b> now', 'Second'])
+  assert.equal(body.match(/<input/g).length, 2)
+  assert.match(body, /<label><input type="checkbox" data-thing="0">Run <code>a &lt;b&gt;<\/code> now<\/label>/)
+  assert.match(body, /data-thing="1" checked>Second<\/label>/)
+  assert.doesNotMatch(full, /<input|<label|class="thing"/) // the copied text
+  assert.equal(renderNote('## Things to try\n\n- a\n\n- b').things.length, 2)
+  assert.deepEqual(renderNote('## Summary\n\n- a').things, [])
+})
