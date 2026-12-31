@@ -6,7 +6,7 @@ Turns a YouTube link or a local video file into Markdown notes with clickable ti
 
 The demo uses made-up sample data and is sped up. [Real runs](docs/measurements.md) take minutes.
 
-- Notes with a summary, sections, key terms and things to try. Every time opens the video at that moment.
+- Notes with a summary, sections, key terms and things to try, which you can tick off. Every time opens the video at that moment.
 - YouTube videos and your own files, short, normal or detailed, in the language you choose
 - Export to Word, PDF and Obsidian, and an MP3 to listen to
 - Search in the titles and the text of all notes

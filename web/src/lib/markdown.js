@@ -3,6 +3,8 @@ import MarkdownIt from 'markdown-it'
 const clock = String.raw`\d{1,3}(?::\d{2}){1,2}`
 const clockOnly = new RegExp(`^${clock}$`)
 const trailingClock = new RegExp(String.raw`\s*\((${clock})\)$`)
+// The headings that internal/notes/prompt.go gives this section.
+const thingsToTry = ['Things to try', 'Denenecekler']
 
 const md = new MarkdownIt({ html: false, linkify: false })
 // An image would be loaded from another server without a click.
@@ -23,8 +25,11 @@ md.renderer.rules.table_close = () => '</table></div>\n'
  * Renders a note without its title and source, which the page shows itself.
  * full is the whole note. The outline lists the headings below the title; its
  * ids are also set on the headings in the HTML.
+ *
+ * In html each thing to try has a checkbox, ticked if its text is in tried. Its
+ * data-thing is the index in things, the texts of all of them.
  */
-export function renderNote(markdown) {
+export function renderNote(markdown, tried = []) {
   const env = {}
   const tokens = md.parse(markdown, env)
   const outline = []
@@ -44,8 +49,31 @@ export function renderNote(markdown) {
   const start = tokens.findIndex((t) => t.type === 'heading_open' && t.tag === 'h2')
   const body = tokens[0]?.tag === 'h1' && start > 0 ? tokens.slice(start) : tokens
   const render = (list) => md.renderer.render(list, md.options, env)
-  return { html: render(body), full: render(tokens), outline }
+  const full = render(tokens) // before the checkboxes, which are only for the page
+  const things = addCheckboxes(tokens, tried)
+  return { html: render(body), full, outline, things }
 }
+
+function addCheckboxes(tokens, tried) {
+  const things = []
+  let inSection = false
+  tokens.forEach((token, i) => {
+    if (token.type === 'heading_open' && token.tag === 'h2') {
+      inSection = thingsToTry.includes(plainText(tokens[i + 1]))
+    }
+    const item = tokens[i - 2]
+    if (!inSection || token.type !== 'inline' || item?.type !== 'list_item_open' || item.level !== 1) return
+    const text = plainText(token)
+    const checked = tried.includes(text) ? ' checked' : ''
+    item.attrSet('class', 'thing')
+    token.children.unshift(html(`<label><input type="checkbox" data-thing="${things.length}"${checked}>`))
+    token.children.push(html('</label>'))
+    things.push(text)
+  })
+  return things
+}
+
+const html = (content) => ({ type: 'html_inline', content })
 
 function plainText(inline) {
   return inline.children

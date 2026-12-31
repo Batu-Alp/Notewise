@@ -3,6 +3,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { detailName, errorText, lang, t } from '../i18n.js'
 import { clock, languageName } from '../lib/format.js'
 import { renderNote } from '../lib/markdown.js'
+import { load, save } from '../lib/prefs.js'
+import { setTried } from '../lib/tried.js'
 import { getNote, state } from '../state.js'
 import AppIcon from './AppIcon.vue'
 import ExportMenu from './ExportMenu.vue'
@@ -19,7 +21,8 @@ defineEmits(['delete'])
 const note = ref(null)
 const problem = ref(null)
 const copyResult = ref('')
-const rendered = computed(() => renderNote(note.value.markdown))
+// The saved ticks are read once per note. After that the checkboxes keep them.
+const rendered = computed(() => renderNote(note.value.markdown, load('tried')?.[note.value.id]))
 const facts = computed(() => [
   note.value.channel || t('notes.localFile'),
   note.value.duration && clock(note.value.duration),
@@ -48,6 +51,11 @@ function showSection(section) {
   const heading = document.getElementById(section)
   heading?.scrollIntoView()
   heading?.focus({ preventScroll: true })
+}
+
+function tick({ target }) {
+  const thing = rendered.value.things[target.dataset.thing]
+  save('tried', setTried(load('tried'), note.value.id, thing, target.checked))
 }
 
 // Word and mail programs take the formatted text, editors the Markdown.
@@ -101,7 +109,7 @@ watch(() => state.connectionError, (error) => {
           <div class="card paper">
             <p v-if="note.source === 'youtube'" class="quiet times-hint">{{ t('note.timesHint') }}</p>
             <!-- The only v-html in the app: renderNote escapes HTML in the note. -->
-            <article class="prose" :lang="note.language" v-html="rendered.html"></article>
+            <article class="prose" :lang="note.language" @change="tick" v-html="rendered.html"></article>
           </div>
           <NoteDetails :note="note" />
         </div>
