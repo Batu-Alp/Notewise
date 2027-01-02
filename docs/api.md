@@ -71,16 +71,18 @@ Clients poll `GET /api/jobs` once a second while a job is queued or running.
  "title": "Altyapıyı ölçeklemek", "channel": "ahmet alp balkan", "duration": 522,
  "language": "tr", "detail": "normal", "transcript": "whisper", "model": "claude-haiku-5-5",
  "input_tokens": 8342, "output_tokens": 3664, "cost_usd": 0.0027,
- "path": "data\\notes\\notes-altyapıyı-ölçeklemek.tr.normal.md", "created_at": "2026-12-26T09:03:00Z"}
+ "path": "data\\notes\\notes-altyapıyı-ölçeklemek.tr.normal.md", "pinned": false, "created_at": "2026-12-26T09:03:00Z"}
 ```
 
 `url` is `""` for files. `duration` is in seconds, 0 when unknown. `transcript` is `human subtitles`, `auto captions`, `whisper` or `""`. `model` is `""` for notes from before the database.
 
 | Request | Answer |
 |---|---|
-| `GET /api/notes` | 200 and `{"notes": [...]}`, newest first |
-| `GET /api/notes/search?q=...` | 200 and `{"matches": [{"id": 3, "excerpt": "..."}]}`, newest first: the notes with every word in the title, the channel or the text, also as the start of a longer word. Case and accents do not matter. `excerpt` is a line of the text without Markdown, `""` when only the title or channel matches. |
+| `GET /api/notes` | 200 and `{"notes": [...]}`, pinned notes first, then newest first |
+| `GET /api/notes/search?q=...` | 200 and `{"matches": [{"id": 3, "excerpt": "..."}]}`, in the same order: the notes with every word in the title, the channel or the text, also as the start of a longer word. Case and accents do not matter. `excerpt` is a line of the text without Markdown, `""` when only the title or channel matches. |
 | `GET /api/notes/{id}` | 200 and the note with one more field, `markdown` |
+| `PUT /api/notes/{id}/pin` | 204. Pins the note. |
+| `DELETE /api/notes/{id}/pin` | 204. Unpins the note. |
 | `DELETE /api/notes/{id}` | 204. The `.md` file stays on disk, the spoken version is deleted. |
 | `POST /api/notes/{id}/export` with `{"format": "docx"}` or `"pdf"` | 200 and the file, with its name in `Content-Disposition` |
 | `POST /api/notes/{id}/obsidian` | 200 and `{"path": "..."}`. Existing files are never changed: a note that is already there is not saved again, a different one gets a number. |

@@ -301,6 +301,18 @@ func TestNotes(t *testing.T) {
 		wantError(t, e.do("GET", "/api/notes/search?q="+query, ""), 400, "invalid_request")
 	}
 
+	for method, first := range map[string]float64{"PUT": 1, "DELETE": 2} {
+		e.do("DELETE", "/api/notes/1/pin", "")
+		if w := e.do(method, "/api/notes/1/pin", ""); w.Code != 204 || w.Body.Len() != 0 {
+			t.Errorf("%s pin = %d %s", method, w.Code, w.Body)
+		}
+		list := wantOK(t, e.do("GET", "/api/notes", ""), 200)["notes"].([]any)
+		if top := list[0].(map[string]any); top["id"] != first || top["pinned"] != (method == "PUT") {
+			t.Errorf("first after %s pin = %v", method, top)
+		}
+		wantError(t, e.do(method, "/api/notes/9/pin", ""), 404, "not_found")
+	}
+
 	if w := e.do("DELETE", "/api/notes/1", ""); w.Code != 204 || w.Body.Len() != 0 {
 		t.Errorf("delete = %d %s", w.Code, w.Body)
 	}

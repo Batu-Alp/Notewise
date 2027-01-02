@@ -250,11 +250,29 @@ func (s *Store) FullNotes(ctx context.Context) ([]store.Note, error) {
 		return nil, err
 	}
 	defer s.mu.Unlock()
-	var list []store.Note
+	var pinned, list []store.Note
 	for _, n := range slices.Backward(s.notes) {
-		list = append(list, n)
+		if n.Pinned {
+			pinned = append(pinned, n)
+		}
+		if !n.Pinned {
+			list = append(list, n)
+		}
 	}
-	return list, nil
+	return append(pinned, list...), nil
+}
+
+func (s *Store) PinNote(ctx context.Context, id int64, pinned bool) error {
+	if err := s.lock(ctx, "PinNote"); err != nil {
+		return err
+	}
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.notes, func(n store.Note) bool { return n.ID == id })
+	if i < 0 {
+		return store.ErrNotFound
+	}
+	s.notes[i].Pinned = pinned
+	return nil
 }
 
 func (s *Store) Note(ctx context.Context, id int64) (store.Note, error) {
