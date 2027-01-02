@@ -106,7 +106,23 @@ func TestNotes(t *testing.T) {
 		t.Errorf("wrong full list: %+v", full)
 	}
 
+	for _, pinned := range []bool{true, true, false} {
+		must(t, s.PinNote(t.Context(), olderID, pinned))
+		list, err := s.Notes(t.Context())
+		must(t, err)
+		want := []int64{newerID, n.ID, olderID}
+		if pinned {
+			want = []int64{olderID, newerID, n.ID}
+		}
+		for i, n := range list {
+			if n.ID != want[i] || n.Pinned != (pinned && n.ID == olderID) {
+				t.Errorf("pinned %v: note %d is %d, pinned %v", pinned, i, n.ID, n.Pinned)
+			}
+		}
+	}
+
 	must(t, s.DeleteNote(t.Context(), n.ID))
+	wantErr(t, s.PinNote(t.Context(), n.ID, true), ErrNotFound)
 	wantErr(t, s.DeleteNote(t.Context(), n.ID), ErrNotFound)
 	_, err = s.Note(t.Context(), n.ID)
 	wantErr(t, err, ErrNotFound)

@@ -99,6 +99,7 @@ type Note struct {
 	Model        string            // empty for imported notes
 	Markdown     string            // empty in lists
 	Path         string            // the .md file
+	Pinned       bool              // not used when creating
 	InputTokens  int64
 	OutputTokens int64
 	CostUSD      float64

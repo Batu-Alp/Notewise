@@ -54,6 +54,17 @@ test('a job runs, makes a note, and the note can be deleted', async () => {
   assert.equal((await ended(created.id)).note_id, null)
 })
 
+test('a pinned note comes first', async () => {
+  const last = (await api.notes()).at(-1)
+  assert.equal(last.pinned, false)
+  await api.pinNote(last.id, true)
+  const [first] = await api.notes()
+  assert.deepEqual([first.id, first.pinned], [last.id, true])
+  await api.pinNote(last.id, false)
+  assert.equal((await api.notes()).at(-1).id, last.id)
+  await assert.rejects(api.pinNote(999, true), { code: 'not_found' })
+})
+
 test('notes are searched', async () => {
   const [note] = await api.notes()
   const matches = await api.searchNotes(note.title)

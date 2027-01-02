@@ -78,6 +78,7 @@ const tr = {
   'notes.localFile': 'Bilgisayarımdan',
   'notes.loading': 'Yükleniyor…',
   'notes.untitled': 'Başlıksız',
+  'notes.pin': 'Notu sabitle: {title}',
   'notes.delete': 'Notu sil: {title}',
 
   'intro.title': 'Nasıl çalışır?',
@@ -95,6 +96,8 @@ const tr = {
   'note.copy': 'Kopyala',
   'note.copied': 'Kopyalandı',
   'note.copyFailed': 'Kopyalanamadı. Metni seçip Ctrl+C ile kopyala.',
+  'note.pin': 'Başa sabitle',
+  'note.unpin': 'Sabitlemeyi kaldır',
   'note.delete': 'Sil',
   'note.missing': 'Bu not artık yok. Silinmiş olabilir.',
   'note.details': 'Teknik bilgiler',
@@ -244,6 +247,7 @@ const en = {
   'notes.localFile': 'From my computer',
   'notes.loading': 'Loading…',
   'notes.untitled': 'Untitled',
+  'notes.pin': 'Pin note: {title}',
   'notes.delete': 'Delete note: {title}',
 
   'intro.title': 'How does it work?',
@@ -261,6 +265,8 @@ const en = {
   'note.copy': 'Copy',
   'note.copied': 'Copied',
   'note.copyFailed': 'Could not copy. Select the text and press Ctrl+C.',
+  'note.pin': 'Pin to the top',
+  'note.unpin': 'Unpin',
   'note.delete': 'Delete',
   'note.missing': 'This note no longer exists. It may have been deleted.',
   'note.details': 'Technical details',

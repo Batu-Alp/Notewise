@@ -9,7 +9,7 @@ The demo uses made-up sample data and is sped up. [Real runs](docs/measurements.
 - Notes with a summary, sections, key terms and things to try, which you can tick off. Every time opens the video at that moment.
 - YouTube videos and your own files, short, normal or detailed, in the language you choose
 - Export to Word, PDF and Obsidian, and an MP3 to listen to
-- Search in the titles and the text of all notes
+- Search in the titles and the text of all notes, and pin the ones you need often
 - Speech recognition and voices run on your computer. Only text goes to the language model, and with Ollama nothing does.
 - A monthly spending limit that is checked before every model call
 

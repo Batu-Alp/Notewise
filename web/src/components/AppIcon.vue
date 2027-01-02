@@ -11,6 +11,7 @@ const SHAPES = {
   back: 'M12 4.5L6.5 10l5.5 5.5',
   check: 'M4.5 10.5l3.5 3.5 7.5-8',
   sound: 'M3.5 13v-3a6.5 6.5 0 0113 0v3M3.5 11.5H6v5H3.5zM14 11.5h2.5v5H14z',
+  pin: 'M7 3h6M8 3v5l-2.5 3.5h9L12 8V3M10 11.5V17',
   search: 'M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM13 13l4 4',
 }
 defineProps({ name: { type: String, required: true } })

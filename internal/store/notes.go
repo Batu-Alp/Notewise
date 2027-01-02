@@ -186,27 +186,28 @@ func noteFileName(path string) string { return strings.ToLower(filepath.Base(pat
 // selectNotes needs the expression for the Markdown.
 const selectNotes = `
 	SELECT n.id, v.id, v.source, v.title, v.channel, v.duration, n.language, n.detail, coalesce(t.source, ''),
-		n.model, %s, n.path, n.input_tokens, n.output_tokens, n.cost_usd, n.created_at
+		n.model, %s, n.path, n.pinned, n.input_tokens, n.output_tokens, n.cost_usd, n.created_at
 	FROM notes n JOIN videos v ON v.id = n.video_id LEFT JOIN transcripts t ON t.video_id = n.video_id `
 
 func scanNote(row scanner) (Note, error) {
 	var n Note
 	var created int64
 	err := row.Scan(&n.ID, &n.Video.ID, &n.Video.Source, &n.Video.Title, &n.Video.Channel, &n.Video.Duration,
-		&n.Language, &n.Detail, &n.Transcript, &n.Model, &n.Markdown, &n.Path,
+		&n.Language, &n.Detail, &n.Transcript, &n.Model, &n.Markdown, &n.Path, &n.Pinned,
 		&n.InputTokens, &n.OutputTokens, &n.CostUSD, &created)
 	n.CreatedAt = fromMillis(created)
 	return n, err
 }
 
-// Notes returns all notes without their Markdown, newest first.
+// Notes returns all notes without their Markdown: pinned ones first, then
+// newest first.
 func (s *Store) Notes(ctx context.Context) ([]Note, error) { return s.listNotes(ctx, "''") }
 
-// FullNotes returns all notes with their Markdown, newest first.
+// FullNotes returns all notes with their Markdown in the same order.
 func (s *Store) FullNotes(ctx context.Context) ([]Note, error) { return s.listNotes(ctx, "n.markdown") }
 
 func (s *Store) listNotes(ctx context.Context, markdown string) ([]Note, error) {
-	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(selectNotes, markdown)+"ORDER BY n.created_at DESC, n.id DESC")
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(selectNotes, markdown)+"ORDER BY n.pinned DESC, n.created_at DESC, n.id DESC")
 	if err != nil {
 		return nil, fmt.Errorf("list notes: %w", err)
 	}
@@ -232,6 +233,15 @@ func (s *Store) Note(ctx context.Context, id int64) (Note, error) {
 		return Note{}, fmt.Errorf("note %d: %w", id, err)
 	}
 	return n, nil
+}
+
+// PinNote pins or unpins a note, or returns ErrNotFound.
+func (s *Store) PinNote(ctx context.Context, id int64, pinned bool) error {
+	result, err := s.db.ExecContext(ctx, "UPDATE notes SET pinned = ? WHERE id = ?", pinned, id)
+	if err := changedOne(result, err, ErrNotFound); err != nil {
+		return fmt.Errorf("pin note %d: %w", id, err)
+	}
+	return nil
 }
 
 // DeleteNote removes a note or returns ErrNotFound. Its .md file stays.

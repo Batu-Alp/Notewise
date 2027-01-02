@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import { api, uploadVideo } from './lib/api.js'
 import { endKey, isActive, openProblems, takeEnded } from './lib/jobs.js'
+import { byPinAndDate } from './lib/order.js'
 import { createPoller } from './lib/polling.js'
 import { load, save } from './lib/prefs.js'
 
@@ -147,6 +148,14 @@ export async function createFileJob({ file, language, detail }) {
 
 export function cancelUpload() {
   abortUpload?.()
+}
+
+export async function pinNote(id, pinned) {
+  await checked(api.pinNote(id, pinned))
+  const note = state.notes?.find((n) => n.id === id)
+  if (!note) return
+  note.pinned = pinned
+  state.notes.sort(byPinAndDate) // in place, so that a search is not started again
 }
 
 export async function deleteNote(id) {

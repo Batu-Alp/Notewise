@@ -72,6 +72,7 @@ export const api = {
   notes: async () => (await request('GET', '/notes')).notes,
   searchNotes: async (query) => (await request('GET', `/notes/search?${new URLSearchParams({ q: query })}`)).matches,
   note: (id) => request('GET', `/notes/${id}`),
+  pinNote: (id, pinned) => request(pinned ? 'PUT' : 'DELETE', `/notes/${id}/pin`),
   deleteNote: (id) => request('DELETE', `/notes/${id}`),
   exportNote,
   saveToObsidian: (id) => request('POST', `/notes/${id}/obsidian`),

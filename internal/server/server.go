@@ -29,6 +29,7 @@ type Store interface {
 	Notes(ctx context.Context) ([]store.Note, error)
 	FullNotes(ctx context.Context) ([]store.Note, error)
 	Note(ctx context.Context, id int64) (store.Note, error)
+	PinNote(ctx context.Context, id int64, pinned bool) error
 	DeleteNote(ctx context.Context, id int64) error
 	Video(ctx context.Context, id string) (store.Video, error)
 	Usage(ctx context.Context, now time.Time) (store.UsageSummary, error)
@@ -102,6 +103,8 @@ func New(o Options) http.Handler {
 		"GET /api/notes/search":                 s.searchNotes,
 		"GET /api/notes/{id}":                   s.getNote,
 		"DELETE /api/notes/{id}":                s.deleteNote,
+		"PUT /api/notes/{id}/pin":               s.pinNote(true),
+		"DELETE /api/notes/{id}/pin":            s.pinNote(false),
 		"POST /api/notes/{id}/export":           s.exportNote,
 		"POST /api/notes/{id}/obsidian":         s.saveToObsidian,
 		"GET /api/notes/{id}/listening":         s.getListening,

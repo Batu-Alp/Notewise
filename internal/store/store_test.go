@@ -122,3 +122,19 @@ func TestOpenNewFileConcurrently(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrationKeepsNotes(t *testing.T) {
+	path := testPath(t)
+	s := openAt(t, path)
+	must(t, s.UpsertVideo(t.Context(), Video{ID: "a", Source: YouTube}))
+	id, err := s.CreateNote(t.Context(), testNote("a"))
+	must(t, err)
+	// Back to the tables from before notes could be pinned.
+	_, err = s.db.Exec("ALTER TABLE notes DROP COLUMN pinned; PRAGMA user_version = 2")
+	must(t, err)
+	must(t, s.Close())
+	n, err := openAt(t, path).Note(t.Context(), id)
+	if err != nil || n.Markdown != testNote("a").Markdown || n.Pinned {
+		t.Errorf("after the migration: %+v, %v", n, err)
+	}
+}

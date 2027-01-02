@@ -80,6 +80,7 @@ type noteJSON struct {
 	OutputTokens int64             `json:"output_tokens"`
 	CostUSD      float64           `json:"cost_usd"`
 	Path         string            `json:"path"`
+	Pinned       bool              `json:"pinned"`
 	CreatedAt    time.Time         `json:"created_at"`
 }
 
@@ -93,7 +94,7 @@ func newNoteJSON(n store.Note) noteJSON {
 		Title: n.Video.Title, Channel: n.Video.Channel, Duration: n.Video.Duration,
 		Language: n.Language, Detail: n.Detail, Transcript: string(n.Transcript), Model: n.Model,
 		InputTokens: n.InputTokens, OutputTokens: n.OutputTokens, CostUSD: n.CostUSD,
-		Path: n.Path, CreatedAt: n.CreatedAt.UTC(),
+		Path: n.Path, Pinned: n.Pinned, CreatedAt: n.CreatedAt.UTC(),
 	}
 }
 
@@ -267,6 +268,20 @@ func (s *server) getNote(w http.ResponseWriter, r *http.Request) error {
 		Markdown string `json:"markdown"`
 	}{newNoteJSON(note), note.Markdown})
 	return nil
+}
+
+func (s *server) pinNote(pinned bool) handlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, err := pathID(r)
+		if err != nil {
+			return err
+		}
+		if err := s.Store.PinNote(r.Context(), id, pinned); err != nil {
+			return err
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
 }
 
 func (s *server) deleteNote(w http.ResponseWriter, r *http.Request) error {
