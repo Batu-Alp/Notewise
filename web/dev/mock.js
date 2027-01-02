@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { byPinAndDate } from '../src/lib/order.js'
 import { queueMarkdown, sampleJobs, sampleNotes } from './sample.js'
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -38,11 +39,12 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
   let notes = demo?.notes ?? (empty ? [] : sampleNotes())
   const jobs = empty || demo ? [] : sampleJobs()
   const cancelling = new Set()
+  const pinned = new Set()
   const spoken = new Map() // by note
   let step = 0
 
   const now = () => new Date().toISOString()
-  const publicNote = ({ markdown, ...note }) => note
+  const publicNote = ({ markdown, ...note }) => ({ ...note, pinned: pinned.has(note.id) })
   const settings = {
     language: demo ? 'en' : 'tr', detail: 'normal', details: DETAILS, provider: 'claude', model: 'claude-haiku-5-5',
     ready: !notReady, problem: notReady ? 'ANTHROPIC_API_KEY is empty in .env' : '',
@@ -201,9 +203,9 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
         Object.assign(job, { status: 'queued', error: '', started_at: null, finished_at: null })
         return [202, job]
       }
-      case 'GET notes': return [200, { notes: notes.map(publicNote) }]
+      case 'GET notes': return [200, { notes: notes.map(publicNote).sort(byPinAndDate) }]
       case 'GET notes/id': {
-        if (id !== 'search') return [200, find(notes, id)]
+        if (id !== 'search') return [200, { ...find(notes, id), pinned: pinned.has(Number(id)) }]
         const words = (query.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
         if (!words.length) throw new HttpError(400, 'invalid_request', 'q must have at least one word')
         const has = (text) => words.every((word) => text.toLowerCase().includes(word))
@@ -214,6 +216,8 @@ export function createMock({ notReady = false, slowUpload = false, empty = false
       case 'GET notes/id/listening': return [200, listening(id)]
       case 'POST notes/id/listening': return [202, listening(id, 'start')]
       case 'POST notes/id/listening/cancel': return [202, listening(id, 'cancel')]
+      case 'PUT notes/id/pin': return pinned.add(find(notes, id).id), [204]
+      case 'DELETE notes/id/pin': return pinned.delete(find(notes, id).id), [204]
       case 'DELETE notes/id': {
         const note = find(notes, id)
         notes = notes.filter((n) => n !== note)

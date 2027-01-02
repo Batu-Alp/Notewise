@@ -1,10 +1,10 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { detailName, errorText, lang, t } from '../i18n.js'
 import { filterNotes, highlight } from '../lib/filter.js'
 import { languageName } from '../lib/format.js'
 import { noteHash } from '../lib/route.js'
-import { hasActiveJob, loadRest, searchNotes, state } from '../state.js'
+import { hasActiveJob, loadRest, pinNote, searchNotes, state } from '../state.js'
 import AppIcon from './AppIcon.vue'
 import NoteCover from './NoteCover.vue'
 
@@ -16,6 +16,7 @@ defineEmits(['delete'])
 const query = ref('')
 const matches = ref(null) // Map from note ID to excerpt, null until the server has answered
 const searchError = ref(null)
+const pinError = ref(null)
 let timer
 let latest = 0
 
@@ -50,6 +51,18 @@ onBeforeUnmount(() => {
   clearTimeout(timer)
   latest++
 })
+
+async function togglePin(note, button) {
+  pinError.value = null
+  try {
+    await pinNote(note.id, !note.pinned)
+  } catch (error) {
+    pinError.value = error
+  }
+  await nextTick()
+  button.focus({ preventScroll: true }) // a card that moves loses the focus
+}
+
 const date = computed(() => new Intl.DateTimeFormat(lang.value, { day: 'numeric', month: 'long' }))
 </script>
 
@@ -65,6 +78,7 @@ const date = computed(() => new Intl.DateTimeFormat(lang.value, { day: 'numeric'
     </div>
     <p v-if="searchError" role="alert">{{ errorText(searchError) }}</p>
     <p v-else-if="!shown.length" role="status">{{ matches ? t('notes.noMatch', { query }) : t('notes.searching') }}</p>
+    <p v-if="pinError" role="alert">{{ errorText(pinError) }}</p>
     <ul class="grid">
       <li v-for="note in shown" :key="note.id" class="note-card">
         <a :href="noteHash(note.id)">
@@ -76,6 +90,11 @@ const date = computed(() => new Intl.DateTimeFormat(lang.value, { day: 'numeric'
         </p>
         <p class="quiet">{{ note.channel || t('notes.localFile') }}</p>
         <p class="quiet">{{ date.format(new Date(note.created_at)) }} · {{ languageName(note.language, lang) }} · {{ detailName(note.detail) }}</p>
+        <button
+          class="icon pin" type="button" :aria-pressed="note.pinned"
+          :aria-label="t('notes.pin', { title: note.title })" :title="t(note.pinned ? 'note.unpin' : 'note.pin')"
+          @click="togglePin(note, $event.currentTarget)"
+        ><AppIcon name="pin" /></button>
         <button
           class="icon" type="button"
           :aria-label="t('notes.delete', { title: note.title })" :title="t('note.delete')"
